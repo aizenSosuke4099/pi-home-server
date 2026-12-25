@@ -85,7 +85,7 @@ for c in pihole unbound npm; do
     fi
 done
 # Test di risoluzione DNS attraverso Unbound (il resolver privato)
-if docker exec unbound drill @127.0.0.1 -p 5335 cloudflare.com &>/dev/null; then
+if docker exec unbound drill -p 5335 @127.0.0.1 cloudflare.com 2>/dev/null | grep -q "rcode: NOERROR"; then
     echo "  [OK]   Unbound risolve i DNS"
 else
     echo "  [FAIL] Unbound NON risolve i DNS"
