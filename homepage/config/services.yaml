@@ -65,10 +65,3 @@
           url: http://speedtest-tracker
           version: 2
           key: "{{HOMEPAGE_VAR_SPEEDTEST_KEY}}"
-
-    - Dozzle:
-        href: http://{{HOMEPAGE_VAR_PI_IP}}:8080
-        description: Log dei container
-        icon: dozzle
-        server: my-docker
-        container: dozzle

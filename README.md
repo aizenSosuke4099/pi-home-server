@@ -10,7 +10,6 @@ Homepage ─────→ dashboard unica con tutti i servizi
 Uptime Kuma ──→ monitora se i servizi sono online
 Auto-update ──→ aggiorna OS + Docker + container ogni domenica notte (systemd)
 Netdata ──────→ dashboard CPU/RAM/rete in tempo reale (opzionale)
-Dozzle ───────→ log di tutti i container dal browser
 Speedtest ────→ speed test automatici con storico (Speedtest Tracker)
 ```
 
@@ -118,7 +117,6 @@ sudo docker compose logs -f pihole
 | Pi-hole | `https://pihole.<subdomain>.duckdns.org` | Gestione blocco DNS |
 | Uptime Kuma | `https://kuma.<subdomain>.duckdns.org` | Monitoraggio uptime servizi |
 | Netdata | `https://netdata.<subdomain>.duckdns.org` | CPU, RAM, temperatura (se attivo) |
-| Dozzle | `http://<IP-del-pi>:8080` | Log dei container in tempo reale |
 | Speedtest Tracker | `http://<IP-del-pi>:8765` | Storico della velocità della linea |
 
 Sostituisci `<IP-del-pi>` con l'indirizzo locale del tuo Raspberry (es. `192.168.1.40`).
@@ -232,17 +230,6 @@ Apri `http://<IP-del-pi>:8765`, entra con `admin@example.com` / `password` e **c
 - **API tokens** → crea un token, mettilo nel `.env` come `SPEEDTEST_API_TOKEN=...` e lancia `sudo docker compose up -d homepage`: il widget in Homepage mostra l'ultimo risultato.
 
 Fa un test ogni 6 ore (~800 MB di traffico l'uno): per cambiare frequenza modifica `SPEEDTEST_SCHEDULE` nel compose.
-
-### 8. Dozzle
-
-I log possono contenere dati sensibili, quindi Dozzle chiede un login. Crea l'utente una volta (la password non finisce nella cronologia):
-
-```bash
-mkdir -p dozzle
-read -rsp "Password per Dozzle: " PW; echo
-sudo docker run --rm amir20/dozzle generate --name Lorenzo --email admin@localhost --password "$PW" lorenzo | sudo tee dozzle/users.yml >/dev/null; unset PW
-sudo docker compose up -d dozzle
-```
 
 ---
 
