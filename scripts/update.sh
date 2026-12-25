@@ -93,6 +93,19 @@ if [[ $fail -ne 0 ]]; then
         "Health-check fallito dopo l'aggiornamento del $(date '+%d/%m %H:%M'). Controlla: journalctl -u pi-home-update" high
 fi
 
+# Un'immagine abbandonata non dà errori: resta vecchia in silenzio (a Unbound è
+# successo per quasi due anni). Se non esce niente di nuovo da 4 mesi, avvisa.
+stale="$(docker ps -q | xargs -r docker inspect -f '{{.Name}} {{.Config.Image}}' | while read -r name image; do
+    created="$(docker image inspect -f '{{.Created}}' "$image" 2>/dev/null)"
+    days=$(( ($(date +%s) - $(date -d "$created" +%s)) / 86400 ))
+    [[ $days -gt 120 ]] && echo "${name#/}: ferma da $days giorni"
+done)"
+if [[ -n "$stale" ]]; then
+    echo "  [WARN] Immagini senza aggiornamenti: $stale"
+    bash "$REPO_DIR/scripts/notify.sh" "Pi Home: immagini ferme" \
+        "Da oltre 4 mesi non esce una versione nuova. Conviene cercare un'alternativa. $stale" default
+fi
+
 # ── 5. Riavvio se richiesto da kernel/firmware ───────────────
 # Su Raspberry Pi OS nessuno crea reboot-required quando cambia il kernel:
 # confronto quello in uso con il più recente installato dello stesso tipo.

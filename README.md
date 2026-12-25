@@ -269,7 +269,7 @@ Le regex di telemetria che le liste non coprono sono in `pihole/regex-blocklist.
 
 ## Aggiornamento
 
-Lo script `scripts/update.sh` aggiorna **tutto** in un colpo: pacchetti del sistema operativo, engine Docker (`docker-ce`) e immagini dei container. Fa anche un health-check finale e scrive il log in `/var/log/pi-home-update.log`. Prima di iniziare salva le configurazioni con `backup.sh` (cartella `backups/`, ultime 7 copie).
+Lo script `scripts/update.sh` aggiorna **tutto** in un colpo: pacchetti del sistema operativo, engine Docker (`docker-ce`) e immagini dei container. Fa anche un health-check finale e scrive il log in `/var/log/pi-home-update.log`. Prima di iniziare salva le configurazioni con `backup.sh` (cartella `backups/`, ultime 7 copie). Se di un'immagine non esce una versione nuova da più di 4 mesi arriva un avviso ntfy: probabilmente è abbandonata o ferma a una serie vecchia.
 
 ### Aggiornamento manuale
 
