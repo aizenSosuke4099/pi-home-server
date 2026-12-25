@@ -68,6 +68,14 @@ COMPOSE_ARGS=()
 docker ps --format '{{.Names}}' | grep -qx netdata && COMPOSE_ARGS=(--profile monitoring)
 docker compose "${COMPOSE_ARGS[@]}" pull || { echo "  [FAIL] Qualche immagine non si è scaricata"; fail=1; }
 docker compose "${COMPOSE_ARGS[@]}" up -d --remove-orphans || { echo "  [FAIL] Qualche container non è ripartito"; fail=1; }
+# radar-concorsi vive in una cartella sua, accanto a questa: si ricostruisce sulla
+# versione più nuova di Python. Se le sue prove falliscono resta acceso com'è.
+SERVIZI=(pihole unbound npm)
+RADAR="$(dirname "$REPO_DIR")/radar-concorsi"
+if [[ -d "$RADAR" ]]; then
+    SERVIZI+=(radar-concorsi)
+    (cd "$RADAR" && docker compose build --pull && docker compose up -d) || { echo "  [FAIL] radar-concorsi non aggiornato"; fail=1; }
+fi
 
 # ── 3. Pulizia file obsoleti ─────────────────────────────────
 echo "[3/5] Pulizia file obsoleti..."
@@ -80,7 +88,7 @@ journalctl --vacuum-time=30d 2>/dev/null || true
 # ── 4. Health-check ──────────────────────────────────────────
 echo "[4/5] Verifica servizi..."
 sleep 10
-for c in pihole unbound npm; do
+for c in "${SERVIZI[@]}"; do
     state="$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null || echo missing)"
     if [[ "$state" == "true" ]]; then
         echo "  [OK]   container $c attivo"

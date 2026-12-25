@@ -270,7 +270,7 @@ Le regex di telemetria che le liste non coprono sono in `pihole/regex-blocklist.
 
 ## Aggiornamento
 
-Lo script `scripts/update.sh` aggiorna **tutto** in un colpo: pacchetti del sistema operativo, bootloader, engine Docker (`docker-ce`) e immagini dei container; se le liste di Pi-hole sono rimaste indietro riscarica anche quelle. Fa un health-check finale, avvisa via ntfy se qualcosa non si è aggiornato e scrive il log in `/var/log/pi-home-update.log`. Prima di iniziare salva le configurazioni con `backup.sh` (cartella `backups/`, ultime 7 copie). Se di un'immagine non esce una versione nuova da più di 4 mesi arriva un avviso ntfy: probabilmente è abbandonata o ferma a una serie vecchia.
+Lo script `scripts/update.sh` aggiorna **tutto** in un colpo: pacchetti del sistema operativo, bootloader, engine Docker (`docker-ce`) e immagini dei container; se le liste di Pi-hole sono rimaste indietro riscarica anche quelle. Se accanto a questa cartella c'è `radar-concorsi`, che ha un compose suo, ricostruisce anche quello. Fa un health-check finale, avvisa via ntfy se qualcosa non si è aggiornato e scrive il log in `/var/log/pi-home-update.log`. Prima di iniziare salva le configurazioni con `backup.sh` (cartella `backups/`, ultime 7 copie). Se di un'immagine non esce una versione nuova da più di 4 mesi arriva un avviso ntfy: probabilmente è abbandonata o ferma a una serie vecchia.
 
 ### Aggiornamento manuale
 
