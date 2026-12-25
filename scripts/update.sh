@@ -32,6 +32,12 @@ echo "════════════════════════�
 export DEBIAN_FRONTEND=noninteractive
 export NEEDRESTART_MODE=a          # non chiedere quali servizi riavviare
 
+# ── 0. Backup delle configurazioni ───────────────────────────
+# Se una versione nuova rompe qualcosa si torna indietro da qui. Se fallisce
+# avvisa backup.sh via ntfy, e l'aggiornamento prosegue comunque.
+echo "[0/5] Backup prima di aggiornare..."
+bash "$REPO_DIR/scripts/backup.sh"
+
 # ── 1. Sistema operativo + engine Docker ─────────────────────
 # Il repo apt di Docker è già configurato (install.sh), quindi full-upgrade
 # aggiorna sia i pacchetti del Pi OS sia docker-ce/containerd.
@@ -53,16 +59,6 @@ COMPOSE_ARGS=()
 docker ps --format '{{.Names}}' | grep -qx netdata && COMPOSE_ARGS=(--profile monitoring)
 docker compose "${COMPOSE_ARGS[@]}" pull
 docker compose "${COMPOSE_ARGS[@]}" up -d --remove-orphans
-
-# Promemoria turni (progetto separato nella cartella accanto): se presente,
-# ricostruisce l'immagine con Python aggiornato e aggiorna Samba
-TURNI_DIR="$(dirname "$REPO_DIR")/promemoria-turni"
-if [[ -f "$TURNI_DIR/docker-compose.yml" ]]; then
-    echo "  Aggiorno anche promemoria-turni..."
-    (cd "$TURNI_DIR" && docker compose build --pull --quiet \
-        && docker compose pull --quiet samba && docker compose up -d) \
-        || { echo "  [FAIL] aggiornamento promemoria-turni"; fail=1; }
-fi
 
 # ── 3. Pulizia file obsoleti ─────────────────────────────────
 echo "[3/5] Pulizia file obsoleti..."

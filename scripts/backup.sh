@@ -12,6 +12,7 @@
 #  Log:  /var/log/pi-home-backup.log
 # ============================================================
 set -uo pipefail
+umask 077     # dentro ci sono password e chiavi VPN: archivi leggibili solo da root
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG="/var/log/pi-home-backup.log"

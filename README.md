@@ -269,7 +269,7 @@ Le regex di telemetria che le liste non coprono sono in `pihole/regex-blocklist.
 
 ## Aggiornamento
 
-Lo script `scripts/update.sh` aggiorna **tutto** in un colpo: pacchetti del sistema operativo, engine Docker (`docker-ce`) e immagini dei container. Fa anche un health-check finale e scrive il log in `/var/log/pi-home-update.log`. Se nella cartella accanto c'è il progetto `promemoria-turni`, aggiorna anche quello (rebuild con Python aggiornato + Samba).
+Lo script `scripts/update.sh` aggiorna **tutto** in un colpo: pacchetti del sistema operativo, engine Docker (`docker-ce`) e immagini dei container. Fa anche un health-check finale e scrive il log in `/var/log/pi-home-update.log`. Prima di iniziare salva le configurazioni con `backup.sh` (cartella `backups/`, ultime 7 copie).
 
 ### Aggiornamento manuale
 

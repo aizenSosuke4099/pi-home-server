@@ -63,6 +63,7 @@ cd "$SCRIPT_DIR"
 
 if [[ ! -f .env ]]; then
     cp .env.example .env
+    chmod 600 .env      # contiene password e token
     warn "File .env creato da .env.example"
     warn "IMPORTANTE: modifica .env con le tue impostazioni prima di continuare!"
     warn "  → nano .env"

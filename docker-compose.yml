@@ -4,6 +4,8 @@ networks:
     ipam:
       config:
         - subnet: 172.20.0.0/24
+  docker_api:           # solo socket-proxy e chi lo usa, senza uscita verso l'esterno
+    internal: true
 
 services:
 
@@ -130,10 +132,28 @@ services:
       HOMEPAGE_VAR_SPEEDTEST_KEY: "${SPEEDTEST_API_TOKEN:-}"  # widget Speedtest Tracker
     volumes:
       - ./homepage/config:/app/config
-      - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       dns_net:
         ipv4_address: 172.20.0.9
+      docker_api:
+
+  # ─── Socket proxy (stato dei container per Homepage e Netdata) ─────────────
+  # Chi ha il socket di Docker controlla tutto il Pi, anche se montato in sola
+  # lettura. Qui passa solo la lettura dei container; il resto è vietato.
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:latest
+    container_name: socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    mem_limit: 64m
+    networks:
+      docker_api:
 
   # ─── Nginx Proxy Manager (reverse proxy + HTTPS) ──────────────────────────
   npm:
@@ -188,10 +208,12 @@ services:
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      DOCKER_HOST: "socket-proxy:2375"
     mem_limit: 300m
     networks:
       dns_net:
         ipv4_address: 172.20.0.5
+      docker_api:
     profiles:
       - monitoring    # avvia solo con: docker compose --profile monitoring up
