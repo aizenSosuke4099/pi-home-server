@@ -129,6 +129,7 @@ Sostituisci `<IP-del-pi>` con l'indirizzo locale del tuo Raspberry (es. `192.168
 |---|---|
 | **Auto-update** | Ogni domenica alle 4:00 aggiorna sistema operativo, engine Docker e container, e riavvia il Pi se serve (vedi [Aggiornamento](#aggiornamento)) |
 | **Pi-hole Gravity** | Aggiorna le liste di blocco automaticamente una volta alla settimana |
+| **Socket proxy** | Fa leggere a Homepage e Netdata lo stato dei container senza dare loro il controllo di Docker |
 
 Non serve fare nulla, girano da soli.
 
