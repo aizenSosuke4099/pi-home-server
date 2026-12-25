@@ -2,8 +2,9 @@
 # ============================================================
 #  Pi Home Server — installa l'aggiornamento automatico settimanale
 #
-#  Crea un systemd timer che lancia scripts/update.sh ogni DOMENICA alle 04:00,
-#  riavviando il Pi se un aggiornamento di kernel/firmware lo richiede.
+#  Crea un systemd timer che lancia scripts/update.sh ogni DOMENICA alle 06:15,
+#  dopo che Pi-hole ha riscaricato le liste (tra le 3 e le 5), e riavvia il Pi
+#  se un aggiornamento di kernel, firmware o bootloader lo richiede.
 #  Lo stack riparte da solo al boot (restart policy + Docker abilitato).
 #
 #  Uso:  sudo bash scripts/setup-autoupdate.sh
@@ -30,10 +31,10 @@ EOF
 # ── Timer: quando eseguirlo ──────────────────────────────────
 cat > /etc/systemd/system/pi-home-update.timer <<'EOF'
 [Unit]
-Description=Pi Home Server - update settimanale (domenica 04:00)
+Description=Pi Home Server - update settimanale (domenica 06:15)
 
 [Timer]
-OnCalendar=Sun *-*-* 04:00:00
+OnCalendar=Sun *-*-* 06:15:00
 Persistent=true
 RandomizedDelaySec=300
 

@@ -127,8 +127,8 @@ Sostituisci `<IP-del-pi>` con l'indirizzo locale del tuo Raspberry (es. `192.168
 
 | Servizio | Cosa fa |
 |---|---|
-| **Auto-update** | Ogni domenica alle 4:00 aggiorna sistema operativo, engine Docker e container, e riavvia il Pi se serve (vedi [Aggiornamento](#aggiornamento)) |
-| **Pi-hole Gravity** | Aggiorna le liste di blocco automaticamente una volta alla settimana |
+| **Auto-update** | Ogni domenica alle 6:15 aggiorna sistema operativo, bootloader, engine Docker e container, e riavvia il Pi se serve (vedi [Aggiornamento](#aggiornamento)) |
+| **Pi-hole Gravity** | Riscarica le liste di blocco ogni domenica tra le 3 e le 5; se salta, ci pensa l'auto-update |
 | **Socket proxy** | Fa leggere a Homepage e Netdata lo stato dei container senza dare loro il controllo di Docker |
 
 Non serve fare nulla, girano da soli.
@@ -236,19 +236,19 @@ Fa un test ogni 6 ore (~800 MB di traffico l'uno): per cambiare frequenza modifi
 
 ## Liste di blocco
 
-Lo script `setup-adlists.sh` importa **~30 liste** da `pihole/adlists.txt`. La scelta è volutamente **snella**: Hagezi Ultimate copre già ads+tracking di decine di liste, quindi qui restano solo quelle che Ultimate *non* include:
+Lo script `setup-adlists.sh` importa **32 liste** da `pihole/adlists.txt`. La scelta è volutamente **snella**: Hagezi Ultimate copre già ads+tracking di decine di liste, quindi qui restano solo quelle che Ultimate *non* include:
 
 | Categoria | Fonti |
 |---|---|
-| Ads + tracking (catch-all) | Hagezi Ultimate |
-| Malware / phishing | Hagezi TIF, DandelionSprout, malware-filter, phishing.army, abuse.ch, Firebog RPiList/Prigent |
+| Ads + tracking (catch-all) | Hagezi Ultimate, OISD big |
+| Malware / phishing | Hagezi TIF, DandelionSprout, malware-filter (phishing e URLhaus), phishing.army, CyberHost, Firebog RPiList/Prigent |
 | Ransomware / crypto / stalkerware | BlocklistProject, Firebog Prigent-Crypto, AssoEchap |
 | Scam / fraud / spam | Spam404, durablenapkin, jarelllama, BlocklistProject fraud/scam |
 | Telemetria per brand | Hagezi native (Amazon, Apple, Samsung, Huawei, Xiaomi, LG webOS, Win/Office, TikTok) + WindowsSpyBlocker |
 | Smart TV / Android / Fire TV | Perflyst SmartTV, Android tracking, Amazon Fire TV |
 | DNS bypass (DoH) | Hagezi DoH |
 
-Si superano comunque i **4M+ domini bloccati**, e le liste si aggiornano da sole una volta alla settimana.
+Sono circa **2,9 milioni di domini diversi**, e le liste si aggiornano da sole una volta alla settimana. Se una non si scarica più, Pi-hole continua a usare la copia vecchia senza dirlo: per questo dopo due settimane arriva un avviso ntfy.
 
 > **Perché ~30 e non 51?** Impilare più tier Hagezi (multi+pro+ultimate) o decine di liste-ads sovrapposte **non** aumenta il blocco — Ultimate le contiene già — ma appesantisce la gravity sul Pi 2GB e moltiplica i falsi positivi. Meno ridondanza = stesso blocco reale, Pi più leggero.
 
@@ -262,7 +262,7 @@ sudo bash scripts/setup-adlists.sh
 
 ### Allowlist
 
-Alcuni domini vanno sbloccati perché necessari ai servizi: sono in `pihole/allowlist.txt` (allow esatti) e li importa automaticamente `setup-adlists.sh`. Tra questi: `graph.facebook.com`, `dit.whatsapp.net`, `firetvcaptiveportal.com`, `xp.apple.com`, `firebaseinstallations.googleapis.com`.
+Alcuni domini vanno sbloccati perché necessari ai servizi: sono in `pihole/allowlist.txt` (allow esatti) e li importa automaticamente `setup-adlists.sh`. Tra questi: `graph.facebook.com`, `dit.whatsapp.net`, `firetvcaptiveportal.com`, `xp.apple.com`, `firebaseinstallations.googleapis.com`. Ci sono anche le eccezioni a Hagezi Ultimate che altrimenti romperebbero qualcosa (video Mediaset sulle smart TV, Pinterest, accesso a Booking).
 
 Le regex di telemetria che le liste non coprono sono in `pihole/regex-blocklist.txt` (importate come Regex deny).
 
@@ -270,7 +270,7 @@ Le regex di telemetria che le liste non coprono sono in `pihole/regex-blocklist.
 
 ## Aggiornamento
 
-Lo script `scripts/update.sh` aggiorna **tutto** in un colpo: pacchetti del sistema operativo, engine Docker (`docker-ce`) e immagini dei container. Fa anche un health-check finale e scrive il log in `/var/log/pi-home-update.log`. Prima di iniziare salva le configurazioni con `backup.sh` (cartella `backups/`, ultime 7 copie). Se di un'immagine non esce una versione nuova da più di 4 mesi arriva un avviso ntfy: probabilmente è abbandonata o ferma a una serie vecchia.
+Lo script `scripts/update.sh` aggiorna **tutto** in un colpo: pacchetti del sistema operativo, bootloader, engine Docker (`docker-ce`) e immagini dei container; se le liste di Pi-hole sono rimaste indietro riscarica anche quelle. Fa un health-check finale, avvisa via ntfy se qualcosa non si è aggiornato e scrive il log in `/var/log/pi-home-update.log`. Prima di iniziare salva le configurazioni con `backup.sh` (cartella `backups/`, ultime 7 copie). Se di un'immagine non esce una versione nuova da più di 4 mesi arriva un avviso ntfy: probabilmente è abbandonata o ferma a una serie vecchia.
 
 ### Aggiornamento manuale
 
@@ -278,11 +278,11 @@ Lo script `scripts/update.sh` aggiorna **tutto** in un colpo: pacchetti del sist
 sudo bash scripts/update.sh
 ```
 
-Se un aggiornamento di kernel/firmware richiede un riavvio, te lo segnala (manualmente non riavvia da solo): `sudo reboot` quando vuoi.
+Se un aggiornamento di kernel, firmware o bootloader richiede un riavvio, te lo segnala (manualmente non riavvia da solo): `sudo reboot` quando vuoi.
 
 ### Aggiornamento automatico settimanale
 
-Per farlo girare da solo ogni **domenica alle 4:00** (con riavvio automatico se serve — lo stack riparte da solo al boot):
+Per farlo girare da solo ogni **domenica alle 6:15** (con riavvio automatico se serve — lo stack riparte da solo al boot):
 
 ```bash
 sudo bash scripts/setup-autoupdate.sh
@@ -297,7 +297,7 @@ journalctl -u pi-home-update.service -n 50      # log dell'ultimo run
 sudo systemctl disable --now pi-home-update.timer   # disattiva
 ```
 
-> **Nota sul riavvio:** conviene impostare nel router un DNS secondario (es. il router stesso) oltre al Pi, così durante il breve riavvio notturno la rete non resta senza DNS.
+> **Nota sul riavvio:** conviene impostare nel router un DNS secondario (es. il router stesso) oltre al Pi, così durante il breve riavvio la rete non resta senza DNS.
 
 ### Rotazione dei log dei container
 
@@ -434,7 +434,7 @@ pi-home-server/
 │   └── unbound.conf         <- configurazione DNS resolver locale
 |
 ├── pihole/
-│   ├── adlists.txt          <- ~30 liste di blocco pre-configurate
+│   ├── adlists.txt          <- 32 liste di blocco pre-configurate
 │   ├── regex-blocklist.txt  <- regex deny per telemetria e tracking
 │   ├── allowlist.txt        <- domini sbloccati (Facebook, Fire TV)
 │   └── etc-pihole/          <- dati Pi-hole (generati al primo avvio, gitignored)

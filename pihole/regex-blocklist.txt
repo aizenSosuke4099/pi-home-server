@@ -45,6 +45,32 @@
 # ── RaiPlay telemetria (Azure Service Bus — NON tocca lista canali/video) ──
 (\.|^)raitvpiu[0-9]*\.servicebus\.windows\.net$
 
+# ── Mediaset: canale guardato e identificativo della TV, ogni minuto ──
+# Letto nel codice della loro app TV: serve a tracciare e alla pubblicità al
+# cambio canale. Dirette e video non passano da qui. Unico effetto: il PRIMO
+# accesso a Mediaset Infinity dalla TV (se un giorno serve, togliere la regola).
+(\.|^)enabler\.datalake\.mediaset\.it$
+
+# ── TikTok: log, metriche, attribuzione (i video restano) ────
+(\.|^)(bsync|oec|gecko|aggr|mssdk|webcast|mon|log)[0-9]*-normal[a-z0-9-]*\.tiktokv\.eu$
+(\.|^)ug-attribution[a-z0-9-]*\.tiktokv\.(com|eu|us)$
+
+# ── Google: sondaggi di mercato su YouTube, rapporti dei browser ──
+(\.|^)eligibility-panelresearch\.googlevideo\.com$
+(\.|^)csp\.withgoogle\.com$
+
+# ── WalkMe: statistiche d'uso, variante europea ──────────────
+(\.|^)([a-z0-9]+-)?stats\.abbi\.io$
+
 # ── IoT / stampanti ──────────────────────────────────────────
 (\.|^)ntp\.vesync\.com$
 (\.|^)avatar\.ext\.hp\.com$
+
+# ── Sembrano telemetria ma rompono qualcosa: NON bloccare ────
+#   data-enabler-cloud.mediaset.net, hbbtv.mediaset.net   app TV dei canali Mediaset
+#   datahub.enhanced.tools                                app TV di Nove, Real Time, DMAX
+#   edge.adobedc.net, assets.adobedtm.com                 pulsanti e pagine di molti siti
+#   datarouter.ol.epicgames.com                           Fortnite non parte
+#   sdk.pushmessage.samsung.com                           notifiche dei telefoni Samsung
+#   monitoring/kinesis/firehose.*.amazonaws.com           servizi AWS
+#   analytics.twitter.com, alb.reddit.com, referrer.disqus.com   link esterni

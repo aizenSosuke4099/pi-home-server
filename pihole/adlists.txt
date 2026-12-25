@@ -4,16 +4,20 @@
 # Versione snella: Hagezi Ultimate copre già ads+tracking di decine di liste,
 # quindi qui restano solo le liste SPECIFICHE che Ultimate non include
 # (sicurezza, telemetria per brand, smart TV). Vedi README → "Liste di blocco".
+# Se una lista smette di scaricarsi, update.sh avvisa via ntfy.
 
-# ── Ads + tracking (catch-all aggressiva) ────────────────────
-https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/ultimate.txt
+# ── Ads + tracking (catch-all aggressiva + seconda fonte prudente) ──
+https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/ultimate.txt
+https://big.oisd.nl
 
 # ── Malware / phishing ───────────────────────────────────────
-https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/tif.txt
+https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.txt
 https://raw.githubusercontent.com/DandelionSprout/adfilt/master/Alternate%20versions%20Anti-Malware%20List/AntiMalwareHosts.txt
 https://malware-filter.gitlab.io/malware-filter/phishing-filter-hosts.txt
 https://phishing.army/download/phishing_army_blocklist_extended.txt
-https://urlhaus.abuse.ch/downloads/hostfile/
+# URLhaus di abuse.ch: l'originale chiede una chiave, questa copia no
+https://malware-filter.gitlab.io/malware-filter/urlhaus-filter-hosts.txt
+https://lists.cyberhost.uk/malware.txt
 https://v.firebog.net/hosts/Prigent-Malware.txt
 https://v.firebog.net/hosts/RPiList-Malware.txt
 https://v.firebog.net/hosts/RPiList-Phishing.txt
@@ -31,14 +35,14 @@ https://blocklistproject.github.io/Lists/fraud.txt
 https://blocklistproject.github.io/Lists/scam.txt
 
 # ── Telemetria per brand (Hagezi native) ─────────────────────
-https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/native.amazon.txt
-https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/native.apple.txt
-https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/native.samsung.txt
-https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/native.huawei.txt
-https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/native.xiaomi.txt
-https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/native.lgwebos.txt
-https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/native.winoffice.txt
-https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/native.tiktok.extended.txt
+https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/native.amazon.txt
+https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/native.apple.txt
+https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/native.samsung.txt
+https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/native.huawei.txt
+https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/native.xiaomi.txt
+https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/native.lgwebos.txt
+https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/native.winoffice.txt
+https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/native.tiktok.extended.txt
 https://raw.githubusercontent.com/crazy-max/WindowsSpyBlocker/master/data/hosts/spy.txt
 
 # ── Smart TV / Android / Fire TV ─────────────────────────────
@@ -47,4 +51,4 @@ https://raw.githubusercontent.com/Perflyst/PiHoleBlocklist/master/AmazonFireTV.t
 https://raw.githubusercontent.com/Perflyst/PiHoleBlocklist/master/android-tracking.txt
 
 # ── DNS bypass (DoH) ─────────────────────────────────────────
-https://raw.githubusercontent.com/hagezi/dns-blocklists/main/hosts/doh.txt
+https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/doh.txt

@@ -41,24 +41,33 @@ bash "$REPO_DIR/scripts/backup.sh"
 # ── 1. Sistema operativo + engine Docker ─────────────────────
 # Il repo apt di Docker è già configurato (install.sh), quindi full-upgrade
 # aggiorna sia i pacchetti del Pi OS sia docker-ce/containerd.
+fail=0
 echo "[1/5] Aggiornamento sistema operativo e Docker engine..."
-apt-get update -qq
+apt-get update -qq || { echo "  [FAIL] Elenchi dei pacchetti non scaricati"; fail=1; }
 apt-get -y \
+    -o DPkg::Lock::Timeout=300 \
     -o Dpkg::Options::="--force-confold" \
     -o Dpkg::Options::="--force-confdef" \
-    full-upgrade
+    full-upgrade || { echo "  [FAIL] Pacchetti di sistema non aggiornati"; fail=1; }
 apt-get -y autoremove --purge
 apt-get clean
 
+# Bootloader: da solo il Pi installa unicamente le versioni critiche. Qui si
+# prepara l'ultima stabile, scritta al riavvio (uscita 1 = ce n'è una nuova).
+eeprom=0
+if command -v rpi-eeprom-update >/dev/null; then
+    rpi-eeprom-update >/dev/null 2>&1
+    [[ $? -eq 1 ]] && rpi-eeprom-update -a && eeprom=1
+fi
+
 # ── 2. Container dello stack ─────────────────────────────────
-fail=0
 echo "[2/5] Aggiornamento container Docker..."
 cd "$REPO_DIR" || { echo "cartella repo non raggiungibile: $REPO_DIR"; exit 1; }
 # Se Netdata è attivo va incluso il profilo monitoring, altrimenti il pull lo salta
 COMPOSE_ARGS=()
 docker ps --format '{{.Names}}' | grep -qx netdata && COMPOSE_ARGS=(--profile monitoring)
-docker compose "${COMPOSE_ARGS[@]}" pull
-docker compose "${COMPOSE_ARGS[@]}" up -d --remove-orphans
+docker compose "${COMPOSE_ARGS[@]}" pull || { echo "  [FAIL] Qualche immagine non si è scaricata"; fail=1; }
+docker compose "${COMPOSE_ARGS[@]}" up -d --remove-orphans || { echo "  [FAIL] Qualche container non è ripartito"; fail=1; }
 
 # ── 3. Pulizia file obsoleti ─────────────────────────────────
 echo "[3/5] Pulizia file obsoleti..."
@@ -87,10 +96,18 @@ else
     echo "  [FAIL] Unbound NON risolve i DNS"
     fail=1
 fi
+# Liste di Pi-hole: le riscarica lui, la domenica tra le 3 e le 5. Se non è
+# successo (Pi spento, container ricreato in quel momento) lo si fa adesso.
+gravity() { docker exec pihole pihole-FTL sqlite3 /etc/pihole/gravity.db "$1" 2>/dev/null; }
+updated="$(gravity "SELECT value FROM info WHERE property = 'updated'")"
+if (( $(date +%s) - ${updated:-0} > 2 * 86400 )); then
+    echo "  Liste di Pi-hole non aggiornate stanotte: le riscarico..."
+    docker exec pihole pihole -g >/dev/null || { echo "  [FAIL] Liste di Pi-hole non aggiornate"; fail=1; }
+fi
 if [[ $fail -ne 0 ]]; then
-    echo "  >>> ATTENZIONE: health-check fallito! Controlla: docker compose logs"
+    echo "  >>> ATTENZIONE: qualcosa non è andato! Controlla: docker compose logs"
     bash "$REPO_DIR/scripts/notify.sh" "⚠️ Pi Home: update con problemi" \
-        "Health-check fallito dopo l'aggiornamento del $(date '+%d/%m %H:%M'). Controlla: journalctl -u pi-home-update" high
+        "Aggiornamento del $(date '+%d/%m %H:%M'): qualcosa non è andato. Controlla: journalctl -u pi-home-update | grep FAIL" high
 fi
 
 # Un'immagine abbandonata non dà errori: resta vecchia in silenzio (a Unbound è
@@ -106,13 +123,23 @@ if [[ -n "$stale" ]]; then
         "Da oltre 4 mesi non esce una versione nuova. Conviene cercare un'alternativa. $stale" default
 fi
 
+# Stessa cosa per una lista di blocco sparita: Pi-hole usa l'ultima copia senza
+# dirlo (12 liste su 30 sono rimaste ferme così per mesi). Avvisa dopo 2 settimane.
+dead="$(gravity "SELECT address FROM adlist WHERE enabled = 1 AND status IN (3, 4)
+    AND coalesce(date_updated, 0) < unixepoch('now', '-14 days')")"
+if [[ -n "$dead" ]]; then
+    echo "  [WARN] Liste di Pi-hole irraggiungibili: $dead"
+    bash "$REPO_DIR/scripts/notify.sh" "Pi Home: liste da sostituire" \
+        "Pi-hole non riesce più a scaricare queste liste e usa l'ultima copia: $dead" default
+fi
+
 # ── 5. Riavvio se richiesto da kernel/firmware ───────────────
 # Su Raspberry Pi OS nessuno crea reboot-required quando cambia il kernel:
 # confronto quello in uso con il più recente installato dello stesso tipo.
 echo "[5/5] Controllo riavvio..."
 running="$(uname -r)"
 newest="$(find /lib/modules -maxdepth 1 -name "*+${running#*+}" -printf '%f\n' | sort -V | tail -1)"
-if [[ -f /var/run/reboot-required || ( -n "$newest" && "$newest" != "$running" ) ]]; then
+if [[ $eeprom -eq 1 || -f /var/run/reboot-required || ( -n "$newest" && "$newest" != "$running" ) ]]; then
     if [[ $REBOOT_IF_REQUIRED -eq 1 ]]; then
         echo "  Aggiornamento kernel/firmware: riavvio ora (lo stack riparte da solo)."
         echo "[FINE] $(date '+%H:%M:%S') — reboot in corso"

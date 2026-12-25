@@ -17,6 +17,21 @@ firebaseinstallations.googleapis.com
 # ── Fire TV (apex permesso; i sottodomini restano bloccati dalla regex) ──
 firetvcaptiveportal.com
 
+# ── Eccezioni a Hagezi Ultimate: rompono qualcosa se bloccati ─
+#     (problemi noti: hagezi/dns-blocklists → share/ultimate-known-issues.txt)
+# Video Mediaset sulle smart TV
+mediasetitalia01.wt-eu02.net
+# Pulsanti e moduli di molti siti
+assets.adobedtm.com
+# Pinterest
+s.pinimg.com
+# Accesso a Booking
+d8c14d4960ca.edge.sdk.awswaf.com
+# Correttore di Office online
+editor.svc.cloud.microsoft
+# Contenuti dei siti fatti con Sitecore
+edge.sitecorecloud.io
+
 # ── Software / utility PC ────────────────────────────────────
 update.iobit.com
 download.iobit.com
