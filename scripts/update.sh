@@ -98,8 +98,12 @@ if [[ $fail -ne 0 ]]; then
 fi
 
 # ── 5. Riavvio se richiesto da kernel/firmware ───────────────
+# Su Raspberry Pi OS nessuno crea reboot-required quando cambia il kernel:
+# confronto quello in uso con il più recente installato dello stesso tipo.
 echo "[5/5] Controllo riavvio..."
-if [[ -f /var/run/reboot-required ]]; then
+running="$(uname -r)"
+newest="$(find /lib/modules -maxdepth 1 -name "*+${running#*+}" -printf '%f\n' | sort -V | tail -1)"
+if [[ -f /var/run/reboot-required || ( -n "$newest" && "$newest" != "$running" ) ]]; then
     if [[ $REBOOT_IF_REQUIRED -eq 1 ]]; then
         echo "  Aggiornamento kernel/firmware: riavvio ora (lo stack riparte da solo)."
         echo "[FINE] $(date '+%H:%M:%S') — reboot in corso"
