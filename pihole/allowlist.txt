@@ -23,6 +23,7 @@ firetvcaptiveportal.com
 mediasetitalia01.wt-eu02.net
 # Pulsanti e moduli di molti siti
 assets.adobedtm.com
+edge.adobedc.net
 # Pinterest
 s.pinimg.com
 # Accesso a Booking

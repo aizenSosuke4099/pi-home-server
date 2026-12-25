@@ -100,7 +100,9 @@ fi
 # successo (Pi spento, container ricreato in quel momento) lo si fa adesso.
 gravity() { docker exec pihole pihole-FTL sqlite3 /etc/pihole/gravity.db "$1" 2>/dev/null; }
 updated="$(gravity "SELECT value FROM info WHERE property = 'updated'")"
-if (( $(date +%s) - ${updated:-0} > 2 * 86400 )); then
+# Il valore arriva dal container: solo cifre, o bash eseguirebbe ciò che contiene
+[[ "$updated" =~ ^[0-9]{1,12}$ ]] || updated=0
+if (( $(date +%s) - 10#$updated > 2 * 86400 )); then
     echo "  Liste di Pi-hole non aggiornate stanotte: le riscarico..."
     docker exec pihole pihole -g >/dev/null || { echo "  [FAIL] Liste di Pi-hole non aggiornate"; fail=1; }
 fi
@@ -126,7 +128,8 @@ fi
 # Stessa cosa per una lista di blocco sparita: Pi-hole usa l'ultima copia senza
 # dirlo (12 liste su 30 sono rimaste ferme così per mesi). Avvisa dopo 2 settimane.
 dead="$(gravity "SELECT address FROM adlist WHERE enabled = 1 AND status IN (3, 4)
-    AND coalesce(date_updated, 0) < unixepoch('now', '-14 days')")"
+    AND coalesce(date_updated, 0) < unixepoch('now', '-14 days')" |
+    sed -E 's#://[^/@]*@#://#; s/[?#].*//')"   # via eventuali chiavi: l'avviso esce da casa
 if [[ -n "$dead" ]]; then
     echo "  [WARN] Liste di Pi-hole irraggiungibili: $dead"
     bash "$REPO_DIR/scripts/notify.sh" "Pi Home: liste da sostituire" \
