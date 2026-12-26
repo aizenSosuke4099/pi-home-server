@@ -1,0 +1,12 @@
+/* Tutto il riquadro apre la sua pagina, non solo il nome: il collegamento si allarga fino ai bordi. */
+a.service-title-text::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+
+.information-widget-resource,
+.information-widget-openmeteo {
+  cursor: pointer;
+}

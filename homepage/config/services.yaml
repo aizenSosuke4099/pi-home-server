@@ -33,20 +33,23 @@
           version: 6
           key: "{{HOMEPAGE_VAR_PIHOLE_KEY}}"
 
-    - Unbound:
+    - Unbound:                          # non ha una pagina sua: apre il suo controllo in Uptime Kuma
+        href: https://kuma.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/dashboard/2
         description: DNS resolver privato
         icon: mdi-dns
         server: my-docker
         container: unbound
 
 - VPN e dominio:
-    - WireGuard:
+    - WireGuard:                        # non ha una pagina sua: apre le istruzioni (QR code per un nuovo telefono)
+        href: https://github.com/aizenSosuke4099/pi-home-server#5-configura-wireguard
         description: VPN WireGuard
         icon: wireguard
         server: my-docker
         container: wireguard
 
     - DuckDNS:
+        href: https://www.duckdns.org
         description: IP pubblico dinamico
         icon: duckdns
         server: my-docker
