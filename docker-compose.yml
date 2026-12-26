@@ -9,6 +9,7 @@ networks:
 
 volumes:
   netdata_lib:
+  netdata_cache:
 
 services:
 
@@ -151,6 +152,8 @@ services:
     restart: unless-stopped
     environment:
       CONTAINERS: "1"
+      INFO: "1"      # INFO e IMAGES li chiede Netdata per lo stato dei container (sola lettura)
+      IMAGES: "1"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     read_only: true
@@ -214,11 +217,19 @@ services:
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
+      - /etc/os-release:/host/etc/os-release:ro
       - ./netdata/netdata.conf:/etc/netdata/netdata.conf:ro
-      - netdata_lib:/var/lib/netdata # identità e collegamento a Netdata Cloud, se lo usi
+      - ./netdata/health_alarm_notify.conf:/etc/netdata/health_alarm_notify.conf:ro
+      - ./netdata/go.d.conf:/etc/netdata/go.d.conf:ro
+      - ./netdata/go.d:/etc/netdata/go.d:ro
+      - ./netdata/health.d:/etc/netdata/health.d:ro
+      - netdata_lib:/var/lib/netdata     # identità e collegamento a Netdata Cloud, se lo usi
+      - netdata_cache:/var/cache/netdata # la storia dei grafici
     environment:
       DOCKER_HOST: "socket-proxy:2375"
       DISABLE_TELEMETRY: "1"
+      NTFY_TOPIC: ${NTFY_TOPIC:-}        # gli allarmi arrivano sullo stesso canale del Pi
+      NTFY_URL: ${NTFY_URL:-https://ntfy.sh}
     mem_limit: 300m
     networks:
       dns_net:
