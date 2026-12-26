@@ -23,7 +23,7 @@ Speedtest ────→ speed test automatici con storico (Speedtest Tracker)
 - [Uso quotidiano](#uso-quotidiano)
 - [Dopo l'installazione](#dopo-linstallazione)
 - [Liste di blocco](#liste-di-blocco)
-- [Uptime Kuma](#uptime-kuma)
+- [Uptime Kuma](#3-configura-uptime-kuma)
 - [Aggiornamento](#aggiornamento)
 - [Troubleshooting](#troubleshooting)
 - [Struttura del progetto](#struttura-del-progetto)
@@ -241,6 +241,21 @@ Apri `http://<IP-del-pi>:8765`, entra con `admin@example.com` / `password` e **c
 
 Fa un test ogni 6 ore (~800 MB di traffico l'uno): per cambiare frequenza modifica `SPEEDTEST_SCHEDULE` nel compose.
 
+### 8. Netdata
+
+Parte con `sudo docker compose --profile monitoring up -d` e non chiede di registrarsi. Misura ogni secondo processore, memoria, disco, rete, temperatura e ogni container. La storia dei grafici resta dopo gli aggiornamenti e i dati vecchi si cancellano da soli.
+
+Se nel `.env` c'è `NTFY_TOPIC`, avvisa sul telefono quando un container è fermo da 5 minuti, quando il Pi supera i 75 °C o riceve poca corrente, e per gli allarmi di fabbrica (disco pieno, memoria, processore). Per provarlo crea un container che si ferma subito: la notifica arriva dopo 5-6 minuti.
+
+```bash
+sudo docker run --name prova-netdata hello-world
+sudo docker rm prova-netdata   # dopo aver ricevuto la notifica
+```
+
+Gli allarmi di questo Pi sono in `netdata/health.d/pi.conf`, il resto in `netdata/netdata.conf`. Dopo una modifica: `sudo docker restart netdata`.
+
+> ⚠️ In `netdata.conf` i commenti vanno su una riga a parte: in fondo alla riga diventano parte del valore e spengono il modulo.
+
 ---
 
 ## Liste di blocco
@@ -361,7 +376,7 @@ sudo docker compose up -d                                     # 3. riavvia
 
 ## Notifiche
 
-Per essere avvisato quando un **aggiornamento o un backup fallisce**, imposta un topic [ntfy.sh](https://ntfy.sh) nel `.env` e iscriviti dall'app (nessun account richiesto):
+Per essere avvisato quando un **aggiornamento o un backup fallisce**, e per gli [allarmi di Netdata](#8-netdata), imposta un topic [ntfy.sh](https://ntfy.sh) nel `.env` e iscriviti dall'app (nessun account richiesto):
 
 ```
 NTFY_TOPIC=pi-home-un-nome-difficile-da-indovinare
@@ -465,6 +480,12 @@ pi-home-server/
 |
 ├── uptime-kuma/
 │   └── data/                <- dati Uptime Kuma (gitignored)
+|
+├── netdata/
+│   ├── netdata.conf         <- cosa misurare
+│   ├── health.d/pi.conf     <- allarmi di questo Pi
+│   ├── health_alarm_notify.conf <- allarmi su ntfy
+│   └── go.d.conf, go.d/     <- stato dei container
 |
 └── scripts/
     ├── install.sh           <- installazione completa (Docker + avvio stack)
