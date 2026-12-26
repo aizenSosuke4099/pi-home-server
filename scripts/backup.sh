@@ -51,7 +51,9 @@ ITEMS=( .env
         npm/data npm/letsencrypt
         uptime-kuma/data speedtest-tracker/config
         wireguard/config
-        homepage/config )
+        homepage/config
+        # profilo e scelte dei concorsi esistono solo qui: la copia più recente che fa il programma
+        ../radar-concorsi/.env "$(ls -t ../radar-concorsi/dati/copie/*.db 2>/dev/null | head -1)" )
 
 existing=()
 for i in "${ITEMS[@]}"; do [[ -e "$i" ]] && existing+=("$i"); done
@@ -71,7 +73,9 @@ echo "  Creo l'archivio: $ARCHIVE"
 # non è un errore fatale (quello è exit 2), quindi accettiamo rc <= 1.
 tar --warning=no-file-changed \
     --exclude='pihole/etc-pihole/gravity.db' \
+    --exclude='pihole/etc-pihole/gravity_old.db' \
     --exclude='pihole/etc-pihole/gravity_backups' \
+    --exclude='pihole/etc-pihole/listsCache' \
     --exclude='pihole/etc-pihole/pihole-FTL.db*' \
     --exclude='pihole/etc-pihole/macvendor.db' \
     -czf "$ARCHIVE" "${existing[@]}"

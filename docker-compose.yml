@@ -11,12 +11,19 @@ volumes:
   netdata_lib:
   netdata_cache:
 
+# Se un programma ha un buco, chi entra non può prendersi più permessi di quelli che ha già.
+# Mancano Pi-hole, WireGuard e Netdata: a loro i permessi in più servono per lavorare.
+x-blindato: &blindato
+  security_opt:
+    - no-new-privileges:true
+
 services:
 
   # ─── Pi-hole ───────────────────────────────────────────────────────────────
   pihole:
     image: pihole/pihole:latest
     container_name: pihole
+    hostname: pihole                 # il nome che si vede in alto nella sua pagina
     restart: unless-stopped
     ports:
       - "53:53/tcp"
@@ -28,6 +35,7 @@ services:
       FTLCONF_dns_upstreams: "172.20.0.3#5335"          # punta a Unbound
       FTLCONF_dns_dnssec: "true"
       FTLCONF_dns_listeningMode: "all"
+      FTLCONF_webserver_interface_boxed: "false"        # pagina a tutta larghezza
     volumes:
       - ./pihole/etc-pihole:/etc/pihole
       - ./pihole/custom-hosts.txt:/etc/pihole/custom.list
@@ -40,9 +48,11 @@ services:
         condition: service_healthy
     cap_add:
       - NET_ADMIN
+    mem_limit: 768m                  # largo apposta: la domenica ricostruisce le liste
 
   # ─── Unbound ───────────────────────────────────────────────────────────────
   unbound:
+    <<: *blindato
     image: klutchell/unbound:latest
     container_name: unbound
     restart: unless-stopped
@@ -54,13 +64,14 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+    mem_limit: 128m
     networks:
       dns_net:
         ipv4_address: 172.20.0.3
 
   # ─── WireGuard ─────────────────────────────────────────────────────────────
   wireguard:
-    image: linuxserver/wireguard:latest
+    image: lscr.io/linuxserver/wireguard:latest
     container_name: wireguard
     restart: unless-stopped
     ports:
@@ -78,13 +89,17 @@ services:
       LOG_CONFS: "false"                 # non scrivere i peer (chiavi private) nei log
     volumes:
       - ./wireguard/config:/config
-      - /lib/modules:/lib/modules:ro
+    healthcheck:
+      test: ["CMD", "wg", "show", "wg0"]
+      interval: 1m
+      timeout: 5s
+      start_period: 30s
+    mem_limit: 128m
     networks:
       dns_net:
         ipv4_address: 172.20.0.4
     cap_add:
-      - NET_ADMIN
-      - SYS_MODULE
+      - NET_ADMIN      # basta questo: il modulo di WireGuard è già nel sistema del Pi
     sysctls:
       - net.ipv4.conf.all.src_valid_mark=1
       - net.ipv4.ip_forward=1
@@ -92,6 +107,7 @@ services:
 
   # ─── DuckDNS (aggiornamento IP pubblico) ──────────────────────────────────
   duckdns:
+    <<: *blindato
     image: lscr.io/linuxserver/duckdns:latest
     container_name: duckdns
     restart: unless-stopped
@@ -103,12 +119,19 @@ services:
       TOKEN: "${DUCKDNS_TOKEN}"
       UPDATE_IP: "ipv4"
       LOG_FILE: "true"
+    healthcheck:       # sano = ha parlato con DuckDNS negli ultimi 15 minuti, e l'ultima volta è andata bene
+      test: ["CMD-SHELL", "find /config/duck.log -mmin -15 | grep -q . && tail -n 1 /config/duck.log | grep -qE 'successful|updated'"]
+      interval: 5m
+      timeout: 5s
+      start_period: 1m
+    mem_limit: 64m
     networks:
       dns_net:
         ipv4_address: 172.20.0.6
 
   # ─── Uptime Kuma (monitoraggio servizi) ─────────────────────────────────────
   uptime-kuma:
+    <<: *blindato
     # "latest" è fermo alla serie 1. La 2 si aggiorna da sola; per passare alla 3
     # servirà una conversione del database, da fare a mano dopo una copia.
     # "slim" = senza Chromium e MariaDB, che qui non servono.
@@ -123,30 +146,38 @@ services:
     networks:
       dns_net:
         ipv4_address: 172.20.0.7
+      docker_api:      # WireGuard e DuckDNS non hanno una pagina: controlla il loro container
 
   # ─── Homepage (dashboard) ─────────────────────────────────────────────────
   homepage:
+    <<: *blindato
     image: ghcr.io/gethomepage/homepage:latest
     container_name: homepage
     restart: unless-stopped
     ports:
       - "3000:3000"
     environment:
+      PUID: "1000"                                 # non da amministratore
+      PGID: "1000"
       HOMEPAGE_ALLOWED_HOSTS: "${PI_IP}:3000,localhost:3000,home.${DUCKDNS_SUBDOMAIN}.duckdns.org"
       HOMEPAGE_VAR_PIHOLE_KEY: "${PIHOLE_PASSWORD}"
       HOMEPAGE_VAR_PI_IP: "${PI_IP}"               # usato nei link di homepage (niente più sed)
       HOMEPAGE_VAR_DUCKDNS: "${DUCKDNS_SUBDOMAIN}"  # sottodominio per i link HTTPS via NPM
     volumes:
       - ./homepage/config:/app/config
+    healthcheck:
+      interval: 1m     # di fabbrica ogni 10 secondi, per niente
+    mem_limit: 384m
     networks:
       dns_net:
         ipv4_address: 172.20.0.9
       docker_api:
 
-  # ─── Socket proxy (stato dei container per Homepage e Netdata) ─────────────
+  # ─── Socket proxy (stato dei container per Homepage, Netdata e Kuma) ───────
   # Chi ha il socket di Docker controlla tutto il Pi, anche se montato in sola
   # lettura. Qui passa solo la lettura dei container; il resto è vietato.
   socket-proxy:
+    <<: *blindato
     image: lscr.io/linuxserver/socket-proxy:latest
     container_name: socket-proxy
     restart: unless-stopped
@@ -159,12 +190,18 @@ services:
     read_only: true
     tmpfs:
       - /run
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2375/_ping"]
+      interval: 1m
+      timeout: 5s
+      start_period: 15s
     mem_limit: 64m
     networks:
       docker_api:
 
   # ─── Nginx Proxy Manager (reverse proxy + HTTPS) ──────────────────────────
   npm:
+    <<: *blindato
     image: jc21/nginx-proxy-manager:latest
     container_name: npm
     restart: unless-stopped
@@ -175,12 +212,19 @@ services:
     volumes:
       - ./npm/data:/data
       - ./npm/letsencrypt:/etc/letsencrypt
+    healthcheck:
+      test: ["CMD", "/usr/bin/check-health"]
+      interval: 1m
+      timeout: 5s
+      start_period: 1m
+    mem_limit: 512m
     networks:
       dns_net:
         ipv4_address: 172.20.0.11
 
   # ─── Speedtest Tracker (speed test automatici con storico) ────────────────
   speedtest-tracker:
+    <<: *blindato
     image: lscr.io/linuxserver/speedtest-tracker:latest
     container_name: speedtest-tracker
     restart: unless-stopped
@@ -191,12 +235,22 @@ services:
       PGID: "1000"
       TZ: "Europe/Rome"
       DISPLAY_TIMEZONE: "Europe/Rome"
+      APP_URL: "https://speedtest.${DUCKDNS_SUBDOMAIN}.duckdns.org"
+      PUBLIC_DASHBOARD: "true"              # i grafici si vedono senza password (si apre solo da casa o con la VPN)
+      DEFAULT_CHART_RANGE: "week"
+      DATETIME_FORMAT: "d/m/Y H:i"
+      CHART_DATETIME_FORMAT: "d/m H:i"
       APP_KEY: "${SPEEDTEST_APP_KEY}"
       DB_CONNECTION: "sqlite"
       SPEEDTEST_SCHEDULE: "17 */6 * * *"    # ogni 6 ore (~800 MB di traffico a test)
       PRUNE_RESULTS_OLDER_THAN: "180"       # giorni di storico da tenere
     volumes:
       - ./speedtest-tracker/config:/config
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/api/healthcheck"]
+      interval: 2m
+      timeout: 10s
+      start_period: 1m
     mem_limit: 384m
     networks:
       dns_net:
