@@ -36,6 +36,7 @@ services:
       FTLCONF_dns_dnssec: "true"
       FTLCONF_dns_listeningMode: "all"
       FTLCONF_webserver_interface_boxed: "false"        # pagina a tutta larghezza
+      FTLCONF_ntp_sync_active: "false"                  # l'ora la regola già il sistema del Pi
     volumes:
       - ./pihole/etc-pihole:/etc/pihole
       - ./pihole/custom-hosts.txt:/etc/pihole/custom.list
@@ -47,7 +48,7 @@ services:
       unbound:
         condition: service_healthy
     cap_add:
-      - NET_ADMIN
+      - SYS_NICE                     # precedenza sugli altri: i nomi rispondono svelti anche col Pi sotto sforzo
     mem_limit: 768m                  # largo apposta: la domenica ricostruisce le liste
 
   # ─── Unbound ───────────────────────────────────────────────────────────────
@@ -146,7 +147,6 @@ services:
     networks:
       dns_net:
         ipv4_address: 172.20.0.7
-      docker_api:      # WireGuard e DuckDNS non hanno una pagina: controlla il loro container
 
   # ─── Homepage (dashboard) ─────────────────────────────────────────────────
   homepage:
@@ -154,6 +154,7 @@ services:
     image: ghcr.io/gethomepage/homepage:latest
     container_name: homepage
     restart: unless-stopped
+    init: true         # senza, i processi dei controlli di salute restano appesi
     ports:
       - "3000:3000"
     environment:
@@ -173,7 +174,7 @@ services:
         ipv4_address: 172.20.0.9
       docker_api:
 
-  # ─── Socket proxy (stato dei container per Homepage, Netdata e Kuma) ───────
+  # ─── Socket proxy (stato dei container per Homepage e Netdata) ─────────────
   # Chi ha il socket di Docker controlla tutto il Pi, anche se montato in sola
   # lettura. Qui passa solo la lettura dei container; il resto è vietato.
   socket-proxy:
