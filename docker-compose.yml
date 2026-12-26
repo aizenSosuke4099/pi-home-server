@@ -7,6 +7,9 @@ networks:
   docker_api:           # solo socket-proxy e chi lo usa, senza uscita verso l'esterno
     internal: true
 
+volumes:
+  netdata_lib:
+
 services:
 
   # ─── Pi-hole ───────────────────────────────────────────────────────────────
@@ -199,8 +202,9 @@ services:
 
   # ─── Netdata (opzionale) ───────────────────────────────────────────────────
   netdata:
-    image: netdata/netdata:latest
+    image: netdata/netdata:stable    # "latest" può essere la versione di prova della notte
     container_name: netdata
+    hostname: pi-home-server         # il nome che si vede nel pannello
     restart: unless-stopped
     ports:
       - "19999:19999"
@@ -211,8 +215,11 @@ services:
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
+      - ./netdata/netdata.conf:/etc/netdata/netdata.conf:ro
+      - netdata_lib:/var/lib/netdata # identità e collegamento a Netdata Cloud, se lo usi
     environment:
       DOCKER_HOST: "socket-proxy:2375"
+      DISABLE_TELEMETRY: "1"
     mem_limit: 300m
     networks:
       dns_net:
