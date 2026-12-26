@@ -135,7 +135,6 @@ services:
       HOMEPAGE_VAR_PIHOLE_KEY: "${PIHOLE_PASSWORD}"
       HOMEPAGE_VAR_PI_IP: "${PI_IP}"               # usato nei link di homepage (niente più sed)
       HOMEPAGE_VAR_DUCKDNS: "${DUCKDNS_SUBDOMAIN}"  # sottodominio per i link HTTPS via NPM
-      HOMEPAGE_VAR_SPEEDTEST_KEY: "${SPEEDTEST_API_TOKEN:-}"  # widget Speedtest Tracker
     volumes:
       - ./homepage/config:/app/config
     networks:

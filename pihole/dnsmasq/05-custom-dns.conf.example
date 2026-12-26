@@ -4,6 +4,10 @@
 #  LAN, evitando di uscire su Internet e rientrare (hairpin NAT). Comodo per
 #  raggiungere i servizi via NPM/HTTPS anche da casa.
 #
+#  Con Pi-hole 6 conviene il pannello: Settings → Local DNS Records, un nome per
+#  volta con l'IP del Pi. Questo file viene letto solo se accendi
+#  misc.etc_dnsmasq_d (Settings → All settings → Miscellaneous).
+#
 #  Per attivarlo sul Pi:
 #    1. cp 05-custom-dns.conf.example 05-custom-dns.conf
 #    2. sostituisci SUBDOMAIN col tuo subdomain DuckDNS e PI_IP con l'IP del Pi

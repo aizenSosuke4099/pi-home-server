@@ -1,6 +1,30 @@
+- Concorsi:
+    - Concorsi pubblici:
+        href: https://concorsi.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org
+        description: Bandi a cui posso partecipare
+        icon: mdi-briefcase-search
+        server: my-docker
+        container: radar-concorsi
+        widget:
+          type: customapi
+          url: http://{{HOMEPAGE_VAR_PI_IP}}:8080/riepilogo
+          refreshInterval: 300000
+          mappings:
+            - field: me
+              label: Per me
+              format: number
+            - field: verificare
+              label: Da verificare
+              format: number
+            - field: seguiti
+              label: Seguiti
+              format: number
+            - field: scadenza
+              label: Prossima scadenza
+
 - Rete e DNS:
     - Pi-hole:
-        href: https://pihole.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org
+        href: https://pihole.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/admin
         description: Blocco ads e DNS
         icon: pi-hole
         widget:
@@ -10,7 +34,6 @@
           key: "{{HOMEPAGE_VAR_PIHOLE_KEY}}"
 
     - Unbound:
-        href: "#"
         description: DNS resolver privato
         icon: mdi-dns
         server: my-docker
@@ -30,7 +53,7 @@
         container: duckdns
 
     - Nginx Proxy Manager:
-        href: http://{{HOMEPAGE_VAR_PI_IP}}:81
+        href: https://npm.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org
         description: Reverse proxy HTTPS
         icon: nginx-proxy-manager
         server: my-docker
@@ -55,13 +78,11 @@
           url: http://netdata:19999
 
     - Speedtest Tracker:
-        href: http://{{HOMEPAGE_VAR_PI_IP}}:8765
+        href: https://speedtest.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org
         description: Velocità della linea nel tempo
         icon: speedtest-tracker
         server: my-docker
         container: speedtest-tracker
         widget:
           type: speedtest
-          url: http://speedtest-tracker
-          version: 2
-          key: "{{HOMEPAGE_VAR_SPEEDTEST_KEY}}"
+          url: http://speedtest-tracker    # versione 1: legge l'ultima misura senza chiave

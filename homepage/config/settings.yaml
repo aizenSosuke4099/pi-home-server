@@ -4,6 +4,9 @@ theme: dark
 color: slate
 headerStyle: clean
 layout:
+  Concorsi:
+    style: row
+    columns: 1
   Rete e DNS:
     style: row
     columns: 2
@@ -13,9 +16,6 @@ layout:
   Monitoraggio:
     style: row
     columns: 2
-  Pannelli:
-    style: row
-    columns: 4
   Sistema:
     style: row
     columns: 2

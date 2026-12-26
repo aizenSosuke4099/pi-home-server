@@ -112,16 +112,18 @@ sudo docker compose logs -f pihole
 
 | Servizio | URL | Descrizione |
 |---|---|---|
-| NPM Admin | `http://<IP-del-pi>:81` | Gestione reverse proxy e certificati HTTPS |
+| NPM Admin | `https://npm.<subdomain>.duckdns.org` | Gestione reverse proxy e certificati HTTPS |
 | Homepage | `https://home.<subdomain>.duckdns.org` | Dashboard unica con tutti i servizi |
 | Pi-hole | `https://pihole.<subdomain>.duckdns.org` | Gestione blocco DNS |
 | Uptime Kuma | `https://kuma.<subdomain>.duckdns.org` | Monitoraggio uptime servizi |
 | Netdata | `https://netdata.<subdomain>.duckdns.org` | CPU, RAM, temperatura (se attivo) |
-| Speedtest Tracker | `http://<IP-del-pi>:8765` | Storico della velocità della linea |
+| Speedtest Tracker | `https://speedtest.<subdomain>.duckdns.org` | Storico della velocità della linea |
 
 Sostituisci `<IP-del-pi>` con l'indirizzo locale del tuo Raspberry (es. `192.168.1.40`).
 
-> **Nota**: Chrome potrebbe forzare HTTPS sugli indirizzi IP. Usa Safari o Firefox, oppure disabilita "HTTPS Upgrades" in `chrome://flags`.
+Si aprono in casa o con la VPN accesa. Se un nome non risponde c'è sempre l'indirizzo numerico: `81` NPM, `3000` Homepage, `3001` Kuma, `8765` Speedtest, `19999` Netdata.
+
+> **Nota**: se si aprono con Safari e non con Chrome, vedi [Chrome non apre i siti del Pi](#chrome-non-apre-i-siti-del-pi).
 
 ### Servizi automatici
 
@@ -147,7 +149,9 @@ In questo modo **tutti i dispositivi della rete** (TV, telefoni, PC) useranno au
 
 ### 2. Configura Homepage
 
-Homepage si apre su `http://<IP-del-pi>:3000`. **Non serve modificare nulla a mano**: IP e sottodominio nei link vengono presi dal `.env` tramite le variabili `HOMEPAGE_VAR_PI_IP` e `HOMEPAGE_VAR_DUCKDNS`. I widget di Pi-hole, Uptime Kuma e Netdata funzionano da soli.
+Homepage si apre su `http://<IP-del-pi>:3000`. **Non serve modificare nulla a mano**: IP e sottodominio nei link vengono presi dal `.env` tramite le variabili `HOMEPAGE_VAR_PI_IP` e `HOMEPAGE_VAR_DUCKDNS`. I widget di Pi-hole, Uptime Kuma, Netdata e Speedtest funzionano da soli.
+
+> Il riquadro **Concorsi** legge `radar-concorsi`, che sta in una repo a parte: se non ce l'hai, togli quel gruppo da `homepage/config/services.yaml`.
 
 > Il meteo in `homepage/config/widgets.yaml` punta a Villafranca di Verona — cambia `latitude`/`longitude` con le tue coordinate. Il link "Router" nei bookmark è `192.168.1.1`: correggilo se il tuo gateway è diverso.
 
@@ -160,6 +164,9 @@ Vai su `http://<IP-del-pi>:3001`, crea un account al primo accesso, poi aggiungi
 | Pi-hole | HTTP(s) | URL: `http://<IP-del-pi>/admin` |
 | Unbound | DNS | Hostname: `google.com`, Server: `172.20.0.3`, Porta: `5335` |
 | Homepage | HTTP(s) | URL: `http://<IP-del-pi>:3000` |
+| Proxy e certificati | HTTP(s) | URL: `https://home.<subdomain>.duckdns.org`, con l'avviso di scadenza del certificato acceso |
+
+Metti **2 tentativi** prima dell'avviso: così il riavvio dell'aggiornamento settimanale non fa partire falsi allarmi.
 
 ### 4. Configura Nginx Proxy Manager (HTTPS)
 
@@ -185,6 +192,10 @@ Per ogni servizio (Pi-hole, Homepage, Kuma, Netdata):
 | Homepage | `home.<sub>.duckdns.org` | `homepage` | `3000` |
 | Uptime Kuma | `kuma.<sub>.duckdns.org` | `uptime-kuma` | `3001` |
 | Netdata | `netdata.<sub>.duckdns.org` | `netdata` | `19999` |
+| Speedtest Tracker | `speedtest.<sub>.duckdns.org` | `speedtest-tracker` | `80` |
+| NPM stesso | `npm.<sub>.duckdns.org` | `127.0.0.1` | `81` |
+
+Poi in Pi-hole → **Settings → Local DNS Records** aggiungi ogni nome con l'IP del Pi: così si apre in casa e in VPN senza aprire porte sul router.
 
 > **Nota**: Per i certificati DuckDNS usa la DNS Challenge: SSL → Use a DNS Challenge → DuckDNS → inserisci il tuo token.
 
@@ -226,9 +237,7 @@ printf '\nSPEEDTEST_APP_KEY=base64:%s\n' "$(openssl rand -base64 32)" >> .env
 sudo docker compose up -d speedtest-tracker
 ```
 
-Apri `http://<IP-del-pi>:8765`, entra con `admin@example.com` / `password` e **cambia subito email e password**. Poi, dalle impostazioni:
-- **Notifiche** → aggiungi il tuo topic ntfy e una soglia (es. avviso se il download scende sotto i 500 Mbps).
-- **API tokens** → crea un token, mettilo nel `.env` come `SPEEDTEST_API_TOKEN=...` e lancia `sudo docker compose up -d homepage`: il widget in Homepage mostra l'ultimo risultato.
+Apri `http://<IP-del-pi>:8765`, entra con `admin@example.com` / `password` e **cambia subito email e password**. Dalle impostazioni, in **Notifiche**, puoi aggiungere il tuo topic ntfy e una soglia (es. avviso se il download scende sotto i 500 Mbps). Il riquadro in Homepage mostra l'ultima misura da solo.
 
 Fa un test ogni 6 ore (~800 MB di traffico l'uno): per cambiare frequenza modifica `SPEEDTEST_SCHEDULE` nel compose.
 
@@ -401,9 +410,17 @@ sudo docker compose logs pihole
 curl -I http://localhost/admin/
 ```
 
-### Chrome non apre la pagina di Pi-hole
+### Chrome non apre i siti del Pi
 
-Chrome forza HTTPS sugli IP locali. Usa Safari/Firefox oppure disabilita "HTTPS Upgrades" in `chrome://flags`.
+Chrome sceglie il DNS per conto suo: se il Pi non risponde due volte di fila (per esempio mentre si riavvia) passa a quello del router e ci resta. I nomi `duckdns.org` danno "connessione rifiutata" e la pubblicità non viene più bloccata. Sul Mac basta fargli usare il DNS del sistema:
+
+```bash
+defaults write com.google.Chrome BuiltInDnsClientEnabled -bool false
+```
+
+Nel menu di Chrome può comparire "Gestito dalla tua organizzazione": è normale. Per tornare indietro: `defaults delete com.google.Chrome BuiltInDnsClientEnabled`.
+
+Sugli indirizzi numerici invece Chrome può forzare HTTPS: usa il nome, oppure disabilita "HTTPS Upgrades" in `chrome://flags`.
 
 ### Homepage mostra "Host validation failed"
 
