@@ -15,7 +15,7 @@ layout:
     columns: 3
   Monitoraggio:
     style: row
-    columns: 2
+    columns: 3
   Sistema:
     style: row
     columns: 2
