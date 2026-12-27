@@ -8,7 +8,7 @@
 - Adesso:
     - Uptime Kuma:
         href: https://kuma.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/status/default
-        description: Rete e siti, provati di continuo
+        description: Rete e siti, provati ogni minuto
         icon: uptime-kuma
         server: my-docker
         container: uptime-kuma
@@ -26,6 +26,14 @@
             mappings:
               - field: uptimeList.9_24
                 label: Linea internet, ultime 24 ore
+                format: percent
+                scale: 100
+              - field: heartbeatList.9.99.ping
+                label: Ritardo della linea
+                format: number
+                suffix: ms
+              - field: uptimeList.10_24
+                label: Router, ultime 24 ore
                 format: percent
                 scale: 100
 
@@ -58,7 +66,7 @@
 
     - Concorsi:
         href: https://concorsi.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org
-        description: I bandi adatti a me, da quello che scade prima
+        description: I bandi per me, dal più urgente
         icon: mdi-briefcase-search-#b8abff
         server: my-docker
         container: radar-concorsi
@@ -102,7 +110,7 @@
 
     - Unbound:
         href: https://kuma.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/dashboard/2
-        description: Trova gli indirizzi dei siti senza chiederli a Google
+        description: Trova gli indirizzi dei siti da solo
         icon: unbound
         server: my-docker
         container: unbound

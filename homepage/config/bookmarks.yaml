@@ -2,20 +2,20 @@
     - Router:
         - icon: mdi-router-wireless
           href: http://192.168.1.254
-          description: iliadbox
+          description: ""
     - Nuovo telefono sulla VPN:
         - icon: mdi-cellphone-key
           href: https://github.com/aizenSosuke4099/pi-home-server#5-configura-wireguard
-          description: istruzioni
+          description: ""
     - Netdata Cloud:
         - icon: mdi-view-dashboard-outline
           href: https://app.netdata.cloud
-          description: pannello «Pi di casa»
+          description: ""
     - Account DuckDNS:
         - icon: mdi-duck
           href: https://www.duckdns.org
-          description: si entra con Google
+          description: ""
     - Codice:
         - icon: mdi-github
           href: https://github.com/aizenSosuke4099/pi-home-server
-          description: configurazione del Pi
+          description: ""
