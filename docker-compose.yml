@@ -86,7 +86,7 @@ services:
       PEERS: "${WG_PEERS}"
       PEERDNS: "172.20.0.2"              # usa Pi-hole
       INTERNAL_SUBNET: "10.13.13.0"
-      ALLOWEDIPS: "0.0.0.0/0"
+      ALLOWEDIPS: "192.168.1.0/24, 172.20.0.0/24, 10.13.13.0/24"  # in VPN solo la casa e Pi-hole: il resto esce diretto, veloce
       LOG_CONFS: "false"                 # non scrivere i peer (chiavi private) nei log
     volumes:
       - ./wireguard/config:/config

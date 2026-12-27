@@ -228,7 +228,14 @@ sudo docker exec wireguard /app/show-peer peer1
 sudo docker exec wireguard /app/show-peer peer2
 ```
 
-Scansiona il QR con l'app **WireGuard** (iOS / Android). Per usare WireGuard da fuori casa, apri la porta nel router:
+Scansiona il QR con l'app **WireGuard** (iOS / Android).
+
+Nella VPN passano solo la casa e le richieste a Pi-hole: il resto esce diretto, quindi il telefono resta veloce anche con la VPN sempre accesa. Due cose da sapere, tutte e due in **Modifica** dentro l'app:
+
+- **Attivazione su richiesta**: accendi «Cellulare» e «Wi-Fi», poi in SSID scegli «Tranne questi SSID» e aggiungi la rete di casa. La VPN si accende da sola quando esci e si spegne quando torni.
+- **Tutto da casa** (per esempio nel Wi-Fi di un albergo): scrivi `0.0.0.0/0` in «IP consentiti». È più riservato ma più lento, perché ogni pagina fa il giro da casa.
+
+Per usare WireGuard da fuori casa, apri la porta nel router:
 
 | Campo | Valore |
 |---|---|
