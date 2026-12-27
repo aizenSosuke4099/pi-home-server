@@ -271,7 +271,7 @@ sudo docker run --name prova-netdata hello-world
 sudo docker rm prova-netdata   # dopo aver ricevuto la notifica
 ```
 
-Gli allarmi di questo Pi sono in `netdata/health.d/pi.conf`, il resto in `netdata/netdata.conf`. Dopo una modifica: `sudo docker restart netdata`.
+Gli allarmi di questo Pi sono in `netdata/health.d/pi.conf`, il resto in `netdata/netdata.conf`. Gli avvisi di fabbrica che non mandano notifiche sono spenti: così la Homepage diventa rossa solo per cose che meritano attenzione. Dopo una modifica: `sudo docker restart netdata`.
 
 > ⚠️ In `netdata.conf` i commenti vanno su una riga a parte: in fondo alla riga diventano parte del valore e spengono il modulo.
 
