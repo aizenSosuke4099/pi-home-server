@@ -6,8 +6,8 @@ Stack per **Raspberry Pi 4 (2GB)** — blocco pubblicità, tracking, malware e p
 Pi-hole ──────→ blocca ads, tracking, malware e phishing per ogni dispositivo
 Unbound ──────→ risolve i DNS localmente, senza passare da Google/Cloudflare
 NPM ──────────→ reverse proxy HTTPS con certificato Let's Encrypt
-Homepage ─────→ dashboard unica con tutti i servizi
-Uptime Kuma ──→ monitora se i servizi sono online
+Homepage ─────→ una pagina che dice se è tutto a posto, e se no dove guardare
+Uptime Kuma ──→ prova di continuo rete, VPN e siti
 Auto-update ──→ aggiorna OS + Docker + container ogni domenica notte (systemd)
 Netdata ──────→ dashboard CPU/RAM/rete in tempo reale (opzionale)
 Speedtest ────→ speed test automatici con storico (Speedtest Tracker)
@@ -149,24 +149,39 @@ In questo modo **tutti i dispositivi della rete** (TV, telefoni, PC) useranno au
 
 ### 2. Configura Homepage
 
-Homepage si apre su `http://<IP-del-pi>:3000`. **Non serve modificare nulla a mano**: IP e sottodominio nei link vengono presi dal `.env` tramite le variabili `HOMEPAGE_VAR_PI_IP` e `HOMEPAGE_VAR_DUCKDNS`. I widget di Pi-hole, Uptime Kuma, Netdata e Speedtest funzionano da soli.
+Homepage si apre su `http://<IP-del-pi>:3000`. IP e sottodominio nei link vengono presi dal `.env` tramite le variabili `HOMEPAGE_VAR_PI_IP` e `HOMEPAGE_VAR_DUCKDNS`.
+
+Come si legge:
+
+- **La frase in alto** dice se è tutto a posto. È verde solo se ogni container è in salute e non c'è nessun avviso acceso.
+- **Prima riga**: come va adesso. Sotto Netdata compaiono gli avvisi accesi, uno per uno: ognuno apre la pagina degli allarmi.
+- **Le altre due righe** sono la strada che fanno i dati quando navighi da casa e quando sei fuori. Se un container si ferma, il suo riquadro diventa rosso, dice cosa gli succede e il cavo si spezza lì.
+- Ogni riquadro si apre toccandolo ovunque. Sul telefono il gruppo con un problema sale in cima.
+
+I riquadri di Unbound, DuckDNS, WireGuard e NPM leggono i loro numeri da Uptime Kuma: nei campi `uptimeList.12_24` e nei link `/dashboard/12` il `12` è il numero del controllo in Kuma. Se rifai i controlli da zero, aggiornalo in `homepage/config/services.yaml`.
 
 > Il riquadro **Concorsi** legge `radar-concorsi`, che sta in una repo a parte: se non ce l'hai, togli quel gruppo da `homepage/config/services.yaml`.
 
-> Il meteo in `homepage/config/widgets.yaml` punta a Villafranca di Verona — cambia `latitude`/`longitude` con le tue coordinate. Il link "Router" nei bookmark è `192.168.1.1`: correggilo se il tuo gateway è diverso.
+> Il meteo in `homepage/config/widgets.yaml` punta a Villafranca di Verona — cambia `latitude`/`longitude` con le tue coordinate. Il link "Router" in `bookmarks.yaml` è `192.168.1.254`: correggilo se il tuo gateway è diverso.
 
 ### 3. Configura Uptime Kuma
 
 Vai su `http://<IP-del-pi>:3001`, crea un account al primo accesso, poi aggiungi i monitor:
 
-| Monitor | Tipo | Impostazioni |
-|---|---|---|
-| Pi-hole | HTTP(s) | URL: `http://<IP-del-pi>/admin` |
-| Unbound | DNS | Hostname: `google.com`, Server: `172.20.0.3`, Porta: `5335` |
-| Homepage | HTTP(s) | URL: `http://<IP-del-pi>:3000` |
-| Proxy e certificati | HTTP(s) | URL: `https://home.<subdomain>.duckdns.org`, con l'avviso di scadenza del certificato acceso |
+| Gruppo | Monitor | Tipo | Impostazioni |
+|---|---|---|---|
+| Rete di casa | Linea internet | Ping | `1.1.1.1` |
+| | Router | Ping | `192.168.1.254` |
+| | Pi-hole | DNS | Hostname: `home.<sub>.duckdns.org`, Server: `172.20.0.2`, Porta: `53`, condizione: il record è l'IP del Pi |
+| | Unbound | DNS | Hostname: `google.com`, Server: `172.20.0.3`, Porta: `5335` |
+| Da fuori casa | DuckDNS, WireGuard | HTTP(s) - Json Query | URL: `http://172.20.0.5:19999/api/v1/data?chart=docker_local.container_duckdns_health_status&dimensions=healthy&after=-60&points=1&group=max&format=json`, query `data[0][1]`, valore `1` (per l'altro cambia il nome) |
+| Siti | uno per ogni nome HTTPS | HTTP(s) | ogni 5 minuti, con l'avviso di scadenza del certificato acceso |
+
+Lo stato di DuckDNS e WireGuard, che non hanno una pagina, Kuma lo chiede a Netdata: dargli accesso a Docker gli farebbe leggere anche le password degli altri container.
 
 Metti **2 tentativi** prima dell'avviso: così il riavvio dell'aggiornamento settimanale non fa partire falsi allarmi.
+
+La pagina di stato (`/status/default`) mostra tutto in una schermata, senza password. Per rendere cliccabili i nomi: Modifica pagina di stato → l'ingranaggio accanto a un nome → mostra il collegamento.
 
 ### 4. Configura Nginx Proxy Manager (HTTPS)
 
@@ -194,6 +209,8 @@ Per ogni servizio (Pi-hole, Homepage, Kuma, Netdata):
 | Netdata | `netdata.<sub>.duckdns.org` | `netdata` | `19999` |
 | Speedtest Tracker | `speedtest.<sub>.duckdns.org` | `speedtest-tracker` | `80` |
 | NPM stesso | `npm.<sub>.duckdns.org` | `127.0.0.1` | `81` |
+
+In **Liste di Accesso** crea «Solo casa e VPN» con tre indirizzi permessi, `192.168.1.0/24` (casa), `172.20.0.0/24` e `10.13.13.0/24` (VPN), e assegnala a ogni sito. Alcune di queste pagine non hanno una password: se un giorno la porta 443 finisse aperta sul router per sbaglio, resterebbero comunque chiuse.
 
 Poi in Pi-hole → **Settings → Local DNS Records** aggiungi ogni nome con l'IP del Pi: così si apre in casa e in VPN senza aprire porte sul router.
 
@@ -239,13 +256,15 @@ sudo docker compose up -d speedtest-tracker
 
 Apri `http://<IP-del-pi>:8765`, entra con `admin@example.com` / `password` e **cambia subito email e password**. Dalle impostazioni, in **Notifiche**, puoi aggiungere il tuo topic ntfy e una soglia (es. avviso se il download scende sotto i 500 Mbps). Il riquadro in Homepage mostra l'ultima misura da solo.
 
+I grafici si vedono anche senza password (`PUBLIC_DASHBOARD` nel compose), le impostazioni no. Password persa? `sudo docker exec -it -w /app/www speedtest-tracker php artisan app:user-reset-password`.
+
 Fa un test ogni 6 ore (~800 MB di traffico l'uno): per cambiare frequenza modifica `SPEEDTEST_SCHEDULE` nel compose.
 
 ### 8. Netdata
 
 Parte con `sudo docker compose --profile monitoring up -d` e non chiede di registrarsi. Misura ogni secondo processore, memoria, disco, rete, temperatura e ogni container. La storia dei grafici resta dopo gli aggiornamenti e i dati vecchi si cancellano da soli.
 
-Se nel `.env` c'è `NTFY_TOPIC`, avvisa sul telefono quando un container è fermo da 5 minuti, quando il Pi supera i 75 °C, riceve poca corrente o finisce la memoria, e per gli allarmi di fabbrica (disco pieno, processore, container malati). Per provarlo crea un container che si ferma subito: la notifica arriva dopo 5-6 minuti.
+Se nel `.env` c'è `NTFY_TOPIC`, avvisa sul telefono quando un container è fermo da 5 minuti, quando il Pi supera i 75 °C, riceve poca corrente, finisce la memoria, scende sotto i 1000 megabit (di solito è il cavo di rete) o non si aggiorna da più di 8 giorni, e per gli allarmi di fabbrica (disco pieno, processore, container malati). Per provarlo crea un container che si ferma subito: la notifica arriva dopo 5-6 minuti.
 
 ```bash
 sudo docker run --name prova-netdata hello-world
@@ -333,7 +352,7 @@ sudo bash scripts/setup-log-rotation.sh
 
 Il merge è non distruttivo (mantiene eventuali altre impostazioni del demone) e ricrea i container per applicarla.
 
-> **Limiti di RAM:** lo stack mette un tetto di RAM su Netdata e Uptime Kuma per proteggere il Pi da 2GB da un container impazzito. Perché venga davvero applicato, su Raspberry Pi OS può servire abilitare il cgroup memory: aggiungi `cgroup_enable=memory cgroup_memory=1` in fondo (stessa riga) a `/boot/firmware/cmdline.txt` (o `/boot/cmdline.txt` sui sistemi più vecchi) e riavvia.
+> **Limiti di RAM:** ogni container ha un tetto di RAM (`mem_limit` nel compose), per proteggere il Pi da 2GB da uno impazzito. Perché venga davvero applicato, su Raspberry Pi OS può servire abilitare il cgroup memory: aggiungi `cgroup_enable=memory cgroup_memory=1` in fondo (stessa riga) a `/boot/firmware/cmdline.txt` (o `/boot/cmdline.txt` sui sistemi più vecchi) e riavvia.
 
 ---
 
@@ -370,7 +389,7 @@ sudo tar -xzf /percorso/pi-home-backup-AAAAMMGG-HHMMSS.tar.gz -C ~/pi-home-serve
 sudo docker compose up -d                                     # 3. riavvia
 ```
 
-> Il backup **esclude** i database rigenerabili di Pi-hole (`gravity.db`, lo storico query FTL): sono grossi e si ricreano da soli. Dopo un ripristino, Pi-hole riscarica le liste al primo gravity update — o subito con `sudo docker exec pihole pihole -g`. Il blocco DNS torna identico (liste, allow e regex sono nel backup e nella repo).
+> Il backup **esclude** i database rigenerabili di Pi-hole (`gravity.db`, lo storico query FTL): sono grossi e si ricreano da soli. Se accanto c'è `radar-concorsi`, l'archivio contiene anche il suo `.env` e l'ultima copia dei suoi dati, nella cartella `radar-concorsi/`: quelli vanno rimessi al loro posto a mano. Dopo un ripristino, Pi-hole riscarica le liste al primo gravity update — o subito con `sudo docker exec pihole pihole -g`. Il blocco DNS torna identico (liste, allow e regex sono nel backup e nella repo).
 
 ---
 
@@ -472,7 +491,7 @@ pi-home-server/
 │   └── etc-pihole/          <- dati Pi-hole (generati al primo avvio, gitignored)
 |
 ├── homepage/
-│   └── config/              <- configurazione dashboard Homepage
+│   └── config/              <- i riquadri (services.yaml) e l'aspetto (custom.css)
 |
 ├── npm/
 │   ├── data/                <- config NPM (gitignored)
@@ -485,7 +504,7 @@ pi-home-server/
 │   ├── netdata.conf         <- cosa misurare
 │   ├── health.d/pi.conf     <- allarmi di questo Pi
 │   ├── health_alarm_notify.conf <- allarmi su ntfy
-│   └── go.d.conf, go.d/     <- stato dei container
+│   └── go.d.conf, go.d/     <- stato dei container e data dell'ultimo aggiornamento
 |
 └── scripts/
     ├── install.sh           <- installazione completa (Docker + avvio stack)

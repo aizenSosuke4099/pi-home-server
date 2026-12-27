@@ -210,6 +210,8 @@ services:
       - "80:80"
       - "443:443"
       - "81:81"             # pannello admin NPM
+    environment:
+      TZ: "Europe/Rome"
     volumes:
       - ./npm/data:/data
       - ./npm/letsencrypt:/etc/letsencrypt
