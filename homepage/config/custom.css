@@ -20,7 +20,8 @@ body:has(.docker-status > :is(.bg-rose-500, .bg-orange-400), [data-highlight-lev
   content: ", c'è qualcosa da guardare"; color: var(--rosso);
 }
 #information-widgets-right { flex-grow: 0; order: 1; margin: 0; }
-#widgets-wrap > .widget-container:not(.information-widget-greeting) { order: 2; flex-basis: 100%; align-items: flex-start; }
+#widgets-wrap > .widget-container:not(.information-widget-greeting) { order: 2; flex-basis: 100%; }
+#widgets-wrap > .widget-container:not(.information-widget-greeting) > div { align-self: flex-start; }
 .information-widget-datetime span { font: 600 1.25rem/1.2 var(--stretto); }
 .information-widget-resource { cursor: pointer; margin-right: 1.5rem; }
 .information-widget-openmeteo { cursor: pointer; }
