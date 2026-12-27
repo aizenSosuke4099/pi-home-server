@@ -94,7 +94,7 @@ services:
       test: ["CMD", "wg", "show", "wg0"]
       interval: 1m
       timeout: 5s
-      start_period: 30s
+      start_period: 3m       # dopo un riavvio il Pi è lento: finché non è pronto riprova ogni 5 secondi
     mem_limit: 128m
     networks:
       dns_net:
@@ -124,7 +124,7 @@ services:
       test: ["CMD-SHELL", "find /config/duck.log -mmin -15 | grep -q . && tail -n 1 /config/duck.log | grep -qE 'successful|updated'"]
       interval: 5m
       timeout: 5s
-      start_period: 1m
+      start_period: 3m
     mem_limit: 64m
     networks:
       dns_net:
@@ -168,6 +168,7 @@ services:
       - ./homepage/config:/app/config
     healthcheck:
       interval: 1m     # di fabbrica ogni 10 secondi, per niente
+      start_period: 3m
     mem_limit: 384m
     networks:
       dns_net:
@@ -219,7 +220,7 @@ services:
       test: ["CMD", "/usr/bin/check-health"]
       interval: 1m
       timeout: 5s
-      start_period: 1m
+      start_period: 3m
     mem_limit: 512m
     networks:
       dns_net:
@@ -253,7 +254,7 @@ services:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://localhost/api/healthcheck"]
       interval: 2m
       timeout: 10s
-      start_period: 1m
+      start_period: 3m
     mem_limit: 384m
     networks:
       dns_net:
