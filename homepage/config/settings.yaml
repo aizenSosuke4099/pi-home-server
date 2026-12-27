@@ -1,21 +1,26 @@
-title: Pi Home Server
+title: Pi di casa
+description: Lo stato di tutto quello che gira sul Raspberry
 language: it
 theme: dark
 color: slate
 headerStyle: clean
+statusStyle: dot            # un pallino per riquadro, colorato in custom.css
+useEqualHeights: true
+disableCollapse: true
+disableIndexing: true
+hideVersion: true
+quicklaunch:                # basta iniziare a scrivere per cercare fra i riquadri o sul web
+  provider: duckduckgo
 layout:
-  Concorsi:
-    style: row
-    columns: 1
-  Rete e DNS:
-    style: row
-    columns: 2
-  VPN e dominio:
+  Adesso:
     style: row
     columns: 3
-  Monitoraggio:
+  Quando navighi da casa:
     style: row
     columns: 3
-  Sistema:
+  Quando sei fuori casa:
     style: row
-    columns: 2
+    columns: 3
+  Altri collegamenti:
+    style: row
+    columns: 5

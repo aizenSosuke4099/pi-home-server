@@ -1,12 +1,88 @@
-/* Tutto il riquadro apre la sua pagina, non solo il nome: il collegamento si allarga fino ai bordi. */
-a.service-title-text::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 20;
+/* Stessi colori della pagina dei concorsi e di quella di stato di Kuma. */
+:root {
+  --carta: #101a29; --foglio: #19263a; --sopra: #22324a; --inchiostro: #e4ecf2; --tenue: #a3b5c4; --riga: #34475d;
+  --verde: #86d8b4; --rosso: #ff948b; --timbro: #b8abff; --spazio: 1.75rem;
+  --stretto: "Avenir Next Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+}
+html.theme-slate { --bg-color: 16 26 41; --color-200: 228 236 242; --color-300: 163 181 196; }
+body { font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif; letter-spacing: 0; }
+#inner_wrapper > div { max-width: 82rem; }
+
+/* In alto: la frase dice come va. È verde solo se tutti i riquadri hanno il pallino verde e nessun numero è in allarme. */
+#information-widgets { margin: 1.25rem 2rem 0; }
+#widgets-wrap { align-items: center; row-gap: .5rem; }
+.information-widget-greeting { flex-basis: auto; flex-grow: 1; }
+.information-widget-greeting span { font: 700 2.25rem/1.15 var(--stretto); }
+body:has(.docker-status .bg-emerald-500):not(:has(.service:not(:has(.docker-status .bg-emerald-500)))):not(:has([data-highlight-level])) .information-widget-greeting span::after {
+  content: ", è tutto a posto"; color: var(--verde);
+}
+body:has(.docker-status :is(.bg-rose-500, .bg-orange-400), [data-highlight-level]) .information-widget-greeting span::after {
+  content: ", c'è qualcosa da guardare"; color: var(--rosso);
+}
+#information-widgets-right { flex-grow: 0; margin: 0; }
+.information-widget-datetime span { font: 600 1.25rem/1.2 var(--stretto); }
+.information-widget-resource { cursor: pointer; margin-right: 1.5rem; }
+.information-widget-openmeteo { cursor: pointer; }
+
+/* Le tre righe */
+#layout-groups { margin: 1rem 2rem 0; row-gap: 1rem; }
+#layout-groups > div { padding: 0; }
+.service-group-name, .bookmark-group-name { font: 600 1.25rem/1.2 var(--stretto); color: var(--tenue); }
+.services-list { margin-top: .375rem; gap: .75rem var(--spazio); }
+.service { position: relative; }
+
+/* Un riquadro: si apre toccandolo ovunque; le righe di un elenco aprono la loro pagina. */
+.service-card { height: 100% !important; margin: 0; padding: .625rem .875rem .75rem; border-radius: 6px; background: var(--foglio); box-shadow: none; }
+.service-card:hover { background: var(--sopra); }
+a.service-title-text::after { content: ""; position: absolute; inset: 0; z-index: 20; border-radius: 6px; }
+a.service-title-text:focus-visible { outline: none; }
+a.service-title-text:focus-visible::after { outline: 3px solid var(--timbro); outline-offset: 2px; }
+.service-icon { width: 2.25rem; }
+.service-name { padding: 0 2rem 0 .75rem; font: 600 1.25rem/1.25 var(--stretto); color: var(--inchiostro); }
+.service-description { font: 400 .875rem/1.3 "Avenir Next", "Segoe UI", system-ui, sans-serif; color: var(--tenue); }
+
+/* Il pallino, come la spia di una presa di rete. Se non è verde dice anche a parole cosa succede. */
+.service-tags { top: .625rem; right: .75rem; }
+.docker-status { display: flex; align-items: center; gap: .5rem; padding: .25rem !important; background: none; }
+.docker-status > div { width: .625rem; height: .625rem; }
+.docker-status > .bg-emerald-500 { background: var(--verde); box-shadow: 0 0 .5rem var(--verde); }
+.docker-status > :is(.bg-rose-500, .bg-orange-400) { background: var(--rosso); }
+.docker-status:has(> :is(.bg-rose-500, .bg-orange-400, .bg-blue-500))::before { content: attr(title); font-size: .875rem; color: var(--rosso); }
+.service:has(.docker-status :is(.bg-rose-500, .bg-orange-400), [data-highlight-level]) .service-card { box-shadow: inset 0 0 0 2px var(--rosso); }
+
+/* Numeri */
+.service-container { gap: 1.5rem; margin-top: .5rem; }
+.service-block { flex: 0 1 auto; align-items: flex-start; margin: 0; padding: 0; background: none; text-align: left; }
+.service-block-value { font: 700 1.5rem/1.1 var(--stretto); font-variant-numeric: tabular-nums; }
+.service-block-label { font: 400 .8125rem/1.3 "Avenir Next", "Segoe UI", system-ui, sans-serif; text-transform: none; color: var(--tenue); }
+.service-block[data-highlight-level] { background: none; color: var(--rosso); }
+
+/* Elenchi */
+.service-container > .w-full > * { margin: 0; padding: .3125rem 0; gap: 1rem; border-top: 1px solid var(--riga); border-radius: 0; background: none; font-size: .875rem; }
+.service-container > .w-full > a { position: relative; z-index: 21; }
+.service-container > .w-full > a:hover > :first-child { text-decoration: underline; text-underline-offset: .2em; }
+.service-container > .w-full > * > :first-child { min-width: 0; padding: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.service-container > .w-full > * > .text-right { flex: none; }
+.service-container > .w-full > * > .text-right > * { margin: 0; font-weight: 600; }
+.service-container > .w-full > div:only-child:not(.animate-pulse) > :only-child { font-size: 0; }
+.service-container > .w-full > div:only-child:not(.animate-pulse) > :only-child::after { font-size: .875rem; color: var(--tenue); content: "Niente da segnalare"; }
+
+/* La strada: un cavo fra un riquadro e il seguente, tratteggiato in rosso dove si interrompe. */
+#layout-groups > .services-group:not(:first-child) .service:not(:last-child)::after {
+  content: ""; position: absolute; top: 50%; left: 100%; width: var(--spazio); height: 3px; background: var(--riga);
+}
+#layout-groups > .services-group:not(:first-child) .service:has(.docker-status .bg-emerald-500):has(+ .service .docker-status .bg-emerald-500)::after { background: var(--verde); }
+#layout-groups > .services-group:not(:first-child) .service:has(.docker-status :is(.bg-rose-500, .bg-orange-400))::after,
+#layout-groups > .services-group:not(:first-child) .service:has(+ .service .docker-status :is(.bg-rose-500, .bg-orange-400))::after {
+  background: repeating-linear-gradient(90deg, var(--rosso) 0 5px, transparent 5px 9px);
 }
 
-.information-widget-resource,
-.information-widget-openmeteo {
-  cursor: pointer;
-}
+/* Altri collegamenti */
+.bookmark > a { margin: 0; border-radius: 6px; background: none; box-shadow: inset 0 0 0 1px var(--riga); }
+.bookmark > a:hover { background: var(--sopra); }
+.bookmark-icon { background: none; }
+.bookmark-name { padding-left: 0; font-size: .875rem; white-space: nowrap; }
+.bookmark-description { font-size: .8125rem; }
+#footer { padding: .5rem 2rem; }
+
+@media (min-width: 48rem) { .services-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

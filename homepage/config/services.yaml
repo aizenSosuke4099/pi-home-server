@@ -1,91 +1,184 @@
-- Concorsi:
-    - Concorsi pubblici:
+# Tre righe, nell'ordine in cui servono: come va adesso, la strada che fai quando
+# navighi da casa, quella che fai da fuori. Nelle ultime due i riquadri sono una catena:
+# se la pagina è rossa in un punto, il guasto è lì.
+#
+# Chi non ha una pagina sua (Unbound, DuckDNS, WireGuard) apre il suo controllo in Kuma.
+# I numeri 2, 12, 13, 5, 9 sono quelli dei controlli di Kuma: si leggono nell'indirizzo della loro pagina.
+
+- Adesso:
+    - Uptime Kuma:
+        href: https://kuma.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/status/default
+        description: Rete e siti, provati di continuo
+        icon: uptime-kuma
+        server: my-docker
+        container: uptime-kuma
+        widgets:
+          - type: uptimekuma
+            url: http://uptime-kuma:3001
+            slug: default
+            highlight:
+              down:
+                numeric: { when: gt, value: 0, level: danger }
+          - type: customapi
+            url: http://uptime-kuma:3001/api/status-page/heartbeat/default
+            refreshInterval: 60000
+            display: list
+            mappings:
+              - field: uptimeList.9_24
+                label: Linea internet, ultime 24 ore
+                format: percent
+                scale: 100
+
+    - Netdata:
+        href: https://netdata.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/spaces/pi-home-server/rooms/pi-home-server-local/alerts
+        description: Temperatura, memoria, disco, container
+        icon: netdata
+        server: my-docker
+        container: netdata
+        widgets:
+          - type: netdata
+            url: http://netdata:19999
+            highlight:
+              warnings:
+                numeric: { when: gt, value: 0, level: warn }
+              criticals:
+                numeric: { when: gt, value: 0, level: danger }
+          - type: customapi                # gli avvisi accesi, uno per uno
+            url: http://netdata:19999/api/v3/alerts?status=raised&options=instances
+            refreshInterval: 60000
+            display: dynamic-list
+            mappings:
+              items: alert_instances
+              name: sum
+              label: tr_t
+              scale: 1000
+              format: relativeDate
+              limit: 3
+              target: https://netdata.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/spaces/pi-home-server/rooms/pi-home-server-local/alerts
+
+    - Concorsi:
         href: https://concorsi.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org
-        description: Bandi a cui posso partecipare
-        icon: mdi-briefcase-search
+        description: I bandi adatti a me, da quello che scade prima
+        icon: mdi-briefcase-search-#b8abff
         server: my-docker
         container: radar-concorsi
-        widget:
-          type: customapi
-          url: http://{{HOMEPAGE_VAR_PI_IP}}:8080/riepilogo
-          refreshInterval: 300000
-          mappings:
-            - field: me
-              label: Per me
-              format: number
-            - field: verificare
-              label: Da verificare
-              format: number
-            - field: seguiti
-              label: Seguiti
-              format: number
-            - field: scadenza
-              label: Prossima scadenza
+        widgets:
+          - type: customapi
+            url: http://{{HOMEPAGE_VAR_PI_IP}}:8080/riepilogo
+            refreshInterval: 300000
+            mappings:
+              - field: me
+                label: Per me
+                format: number
+              - field: verificare
+                label: Da verificare
+                format: number
+              - field: seguiti
+                label: Seguiti
+                format: number
+          - type: customapi
+            url: http://{{HOMEPAGE_VAR_PI_IP}}:8080/riepilogo
+            refreshInterval: 300000
+            display: dynamic-list
+            mappings:
+              items: prossimi
+              name: titolo
+              label: quando
+              limit: 3
+              target: https://concorsi.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/{dove}
 
-- Rete e DNS:
+- Quando navighi da casa:
     - Pi-hole:
         href: https://pihole.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/admin
-        description: Blocco ads e DNS
+        description: Toglie pubblicità e tracciamento
         icon: pi-hole
+        server: my-docker
+        container: pihole
         widget:
           type: pihole
           url: http://pihole
           version: 6
           key: "{{HOMEPAGE_VAR_PIHOLE_KEY}}"
 
-    - Unbound:                          # non ha una pagina sua: apre il suo controllo in Uptime Kuma
+    - Unbound:
         href: https://kuma.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/dashboard/2
-        description: DNS resolver privato
-        icon: mdi-dns
+        description: Trova gli indirizzi dei siti senza chiederli a Google
+        icon: unbound
         server: my-docker
         container: unbound
-
-- VPN e dominio:
-    - WireGuard:                        # non ha una pagina sua: apre le istruzioni (QR code per un nuovo telefono)
-        href: https://github.com/aizenSosuke4099/pi-home-server#5-configura-wireguard
-        description: VPN WireGuard
-        icon: wireguard
-        server: my-docker
-        container: wireguard
-
-    - DuckDNS:
-        href: https://www.duckdns.org
-        description: IP pubblico dinamico
-        icon: duckdns
-        server: my-docker
-        container: duckdns
-
-    - Nginx Proxy Manager:
-        href: https://npm.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org
-        description: Reverse proxy HTTPS
-        icon: nginx-proxy-manager
-        server: my-docker
-        container: npm
-
-- Monitoraggio:
-    - Uptime Kuma:
-        href: https://kuma.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org
-        description: Stato dei servizi
-        icon: uptime-kuma
         widget:
-          type: uptimekuma
-          url: http://uptime-kuma:3001
-          slug: default
+          type: customapi
+          url: http://uptime-kuma:3001/api/status-page/heartbeat/default
+          refreshInterval: 60000
+          mappings:
+            - field: heartbeatList.2.99.ping
+              label: Tempo di risposta
+              format: number
+              suffix: ms
+            - field: uptimeList.2_24
+              label: Acceso, ultime 24 ore
+              format: percent
+              scale: 100
 
-    - Netdata:
-        href: https://netdata.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org
-        description: CPU, RAM, temperatura
-        icon: netdata
-        widget:
-          type: netdata
-          url: http://netdata:19999
-
-    - Speedtest Tracker:
+    - Speedtest:
         href: https://speedtest.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org
-        description: Velocità della linea nel tempo
+        description: Misura la linea ogni 6 ore
         icon: speedtest-tracker
         server: my-docker
         container: speedtest-tracker
         widget:
           type: speedtest
           url: http://speedtest-tracker    # versione 1: legge l'ultima misura senza chiave
+
+- Quando sei fuori casa:
+    - DuckDNS:
+        href: https://kuma.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/dashboard/12
+        description: Dice al telefono dov'è casa
+        icon: duckdns
+        server: my-docker
+        container: duckdns
+        widget:
+          type: customapi
+          url: http://uptime-kuma:3001/api/status-page/heartbeat/default
+          refreshInterval: 60000
+          mappings:
+            - field: uptimeList.12_24
+              label: Aggiornato, ultime 24 ore
+              format: percent
+              scale: 100
+
+    - WireGuard:
+        href: https://kuma.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/dashboard/13
+        description: La VPN, unica porta aperta su internet
+        icon: wireguard
+        server: my-docker
+        container: wireguard
+        widget:
+          type: customapi
+          url: http://uptime-kuma:3001/api/status-page/heartbeat/default
+          refreshInterval: 60000
+          mappings:
+            - field: uptimeList.13_24
+              label: Accesa, ultime 24 ore
+              format: percent
+              scale: 100
+
+    - Nginx Proxy Manager:
+        href: https://npm.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org
+        description: Nomi e certificati di tutte queste pagine
+        icon: nginx-proxy-manager
+        server: my-docker
+        container: npm
+        widget:
+          type: customapi
+          url: http://uptime-kuma:3001/api/status-page/heartbeat/default
+          refreshInterval: 60000
+          mappings:
+            - field: heartbeatList.5.99.ping
+              label: Tempo di risposta
+              format: number
+              suffix: ms
+            - field: uptimeList.5_24
+              label: Acceso, ultime 24 ore
+              format: percent
+              scale: 100

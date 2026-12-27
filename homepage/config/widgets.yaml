@@ -1,13 +1,15 @@
 - greeting:
-    text_size: xl
-    text: Ciao Lorenzo
+    text_size: 3xl
+    text: Ciao Lorenzo      # il resto della frase lo aggiunge custom.css, guardando i riquadri
 
-- datetime:
-    text_size: xl
-    format:
-      dateStyle: long
-      timeStyle: short
-      hour12: false
+- resources:
+    cpu: true
+    cputemp: true
+    tempmax: 80             # a 80 gradi il Pi rallenta da solo: la barra piena vuol dire quello
+    memory: true
+    disk: /
+    uptime: true
+    refresh: 5000
 
 - openmeteo:
     label: Villafranca
@@ -16,14 +18,12 @@
     units: metric
     cache: 5
 
-- resources:
-    label: Sistema
-    cpu: true
-    cputemp: true
-    memory: true
-    disk: /
-    uptime: true
-
-- search:
-    provider: duckduckgo
-    target: _blank
+- datetime:
+    text_size: xl
+    format:
+      weekday: long
+      day: numeric
+      month: long
+      hour: 2-digit
+      minute: 2-digit
+      hour12: false

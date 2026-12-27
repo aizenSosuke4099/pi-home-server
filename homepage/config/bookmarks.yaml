@@ -1,7 +1,21 @@
-- Sistema:
+- Altri collegamenti:
     - Router:
-        - abbr: RT
+        - icon: mdi-router-wireless
           href: http://192.168.1.254
-    - Repo GitHub:
-        - abbr: GH
+          description: iliadbox
+    - Nuovo telefono sulla VPN:
+        - icon: mdi-cellphone-key
+          href: https://github.com/aizenSosuke4099/pi-home-server#5-configura-wireguard
+          description: istruzioni
+    - Netdata Cloud:
+        - icon: mdi-view-dashboard-outline
+          href: https://app.netdata.cloud
+          description: pannello «Pi di casa»
+    - Account DuckDNS:
+        - icon: mdi-duck
+          href: https://www.duckdns.org
+          description: si entra con Google
+    - Codice:
+        - icon: mdi-github
           href: https://github.com/aizenSosuke4099/pi-home-server
+          description: configurazione del Pi
