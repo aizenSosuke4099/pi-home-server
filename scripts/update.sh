@@ -62,15 +62,14 @@ if command -v rpi-eeprom-update >/dev/null; then
 fi
 
 # ── 2. Container ─────────────────────────────────────────────
-# Ogni compose che ha container su questo Pi, non solo questo: un progetto nuovo si
+# Tutti i compose nelle cartelle accanto a questa, non solo questo: un progetto nuovo si
 # aggiorna da solo. Di ognuno, i servizi previsti più i facoltativi già installati (Netdata).
 echo "[2/5] Aggiornamento container Docker..."
 for _ in {1..30}; do docker info >/dev/null 2>&1 && break; sleep 2; done   # se si è appena aggiornato, sta ripartendo
-mapfile -t COMPOSE < <({
-    echo "$REPO_DIR/docker-compose.yml"
-    docker ps -aq | xargs -r docker inspect -f '{{with .Config.Labels}}{{index . "com.docker.compose.project.config_files"}}{{end}}'
-} | grep . | sort -u)
-for f in "${COMPOSE[@]}"; do
+for f in "$(dirname "$REPO_DIR")"/*/{docker-compose,compose}.y*ml; do
+    [[ -f "$f" ]] || continue
+    # Un progetto mai avviato non si accende da solo
+    [[ "$f" == "$REPO_DIR"/* || -n "$(docker compose -f "$f" --profile '*' ps -aq 2>/dev/null)" ]] || continue
     progetto="$(basename "$(dirname "$f")")"
     echo "  $progetto"
     mapfile -t servizi < <({

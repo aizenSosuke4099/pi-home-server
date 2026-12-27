@@ -94,11 +94,9 @@ if command -v rpi-eeprom-update >/dev/null; then
 fi
 
 # ── Programmi che nessuno aggiorna ───────────────────────────
-# Tutti i compose del Pi: quelli dei container accesi e quelli nelle cartelle accanto a questa
-mapfile -t COMPOSE < <({
-    ls "$(dirname "$REPO_DIR")"/*/{docker-compose,compose}.y*ml 2>/dev/null
-    docker ps -aq | xargs -r docker inspect -f '{{with .Config.Labels}}{{index . "com.docker.compose.project.config_files"}}{{end}}'
-} | grep . | sort -u)
+# I compose sono quelli nelle cartelle accanto a questa. Non si legge dove dicono di stare i
+# container: è un'etichetta, un'immagine malevola potrebbe scriverci quello che vuole
+mapfile -t COMPOSE < <(ls "$(dirname "$REPO_DIR")"/*/{docker-compose,compose}.y*ml 2>/dev/null)
 salta=()
 for f in "${COMPOSE[@]}"; do salta+=(-o -path "$(dirname "$f")"); done
 a_mano="$(find /usr/local /opt /srv /root /home -xdev \( -name .git -o -name .cache "${salta[@]}" \) -prune -o \
@@ -119,13 +117,17 @@ docker info >/dev/null 2>&1 || ko "Docker non risponde"
 # Appena riavviati hanno bisogno di tempo: fino a 3 minuti e mezzo
 for _ in {1..42}; do [[ -n "$(docker ps -q --filter health=starting)" ]] || break; sleep 5; done
 
-# Quelle costruite in casa non stanno in nessun registro
-fatte_qui="$(for f in "${COMPOSE[@]}"; do
+# Nome, immagine e origine di ogni container previsto. Si leggono dai file, non dalle etichette
+# dei container: quelle le può scrivere chiunque abbia fatto l'immagine
+attesi="$(for f in "${COMPOSE[@]}"; do
     docker compose -f "$f" --profile '*' config --format json 2>/dev/null | python3 -c '
 import json, sys
-for nome, s in json.load(sys.stdin)["services"].items():
-    if "build" in s: print(s.get("image") or nome)' 2>/dev/null
+c = json.load(sys.stdin); p = c["name"]
+for n, s in c["services"].items():
+    print(s.get("container_name") or f"{p}-{n}-1", s.get("image") or f"{p}-{n}", "casa" if "build" in s else "registro", sep="|")' 2>/dev/null
 done)"
+noti="$(cut -d'|' -f1 <<<"$attesi")"
+fatte_qui="$(awk -F'|' '$3 == "casa" {print $2}' <<<"$attesi")"          # non stanno in nessun registro
 pubblicata() { # impronta dell'immagine nel registro, adesso; il registro a volte inciampa: tre tentativi
     for _ in 1 2 3; do
         docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>/dev/null && return
@@ -133,15 +135,15 @@ pubblicata() { # impronta dell'immagine nel registro, adesso; il registro a volt
     done
 }
 export -f pubblicata
-righe="$(docker ps -aq | xargs -r docker inspect -f '{{.Name}}|{{.Config.Image}}|{{.Image}}|{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}|{{with .Config.Labels}}{{index . "com.docker.compose.project"}}{{end}}' | sort)"
+righe="$(docker ps -aq | xargs -r docker inspect -f '{{.Name}}|{{.Config.Image}}|{{.Image}}|{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}' | sort)"
 [[ -n "$righe" && "$(wc -l <<<"$righe")" -eq "$(docker ps -aq | wc -l)" ]] || ko "Qualche container non si riesce a leggere"
 declare -A impronta=()
 while read -r immagine digest; do
     [[ -n "$immagine" ]] && impronta[$immagine]="$digest"
 done < <(cut -d'|' -f2 <<<"$righe" | sort -u | grep -vxF "${fatte_qui:-nessuna}" |
-    xargs -r -P 6 -I{} bash -c 'echo "{} $(pubblicata "{}")"')
+    xargs -r -d '\n' -n 1 -P 6 bash -c 'echo "$1 $(pubblicata "$1")"' _)
 
-while IFS='|' read -r nome immagine id stato salute progetto; do
+while IFS='|' read -r nome immagine id stato salute; do
     [[ -n "$nome" ]] || continue
     nome="${nome#/}"
     # La pulizia può aver tolto l'immagine da cui è partito: allora vale quella con lo stesso nome,
@@ -150,7 +152,8 @@ while IFS='|' read -r nome immagine id stato salute progetto; do
         docker image inspect -f '{{.Created}}|{{with .RepoDigests}}{{join . " "}}{{end}}|{{with .Config.Labels}}{{index . "org.opencontainers.image.version"}}{{end}}' "$quale" 2>/dev/null
     done | grep -m1 '|')          # se l'immagine non c'è Docker stampa una riga vuota
     eta="$(giorni "${creata:-}")"
-    [[ -z "$progetto" ]] && avviso "$nome: acceso a mano, fuori dai compose, quindi nessuno lo aggiorna"
+    versione="$(tr -cd '[:alnum:]._+-' <<<"${versione:-}")"        # la scrive chi ha fatto l'immagine
+    grep -qxF "$nome" <<<"$noti" || avviso "$nome: non è nei compose accanto a questa cartella, quindi nessuno lo aggiorna"
     if [[ "$stato" != running ]]; then
         ko "$nome: non è acceso ($stato)"
     elif [[ -n "$salute" && "$salute" != healthy ]]; then
