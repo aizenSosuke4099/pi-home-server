@@ -128,12 +128,15 @@ for n, s in c["services"].items():
 done)"
 noti="$(cut -d'|' -f1 <<<"$attesi")"
 fatte_qui="$(awk -F'|' '$3 == "casa" {print $2}' <<<"$attesi")"          # non stanno in nessun registro
+# Le basi (FROM) di quelle costruite in casa: invecchiano anche loro
+basi="$(for f in "${COMPOSE[@]}"; do python3 "$REPO_DIR/scripts/versioni.py" --elenco "$f" 2>/dev/null; done |
+    grep -vxF "$(cut -d'|' -f2 <<<"$attesi")")"
 righe="$(docker ps -aq | xargs -r docker inspect -f '{{.Name}}|{{.Config.Image}}|{{.Image}}|{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}' | sort)"
 [[ -n "$righe" && "$(wc -l <<<"$righe")" -eq "$(docker ps -aq | wc -l)" ]] || ko "Qualche container non si riesce a leggere"
 declare -A impronta=()
 while read -r immagine digest; do
     [[ -n "$immagine" ]] && impronta[$immagine]="$digest"
-done < <(cut -d'|' -f2 <<<"$righe" | sort -u | grep -vxF "${fatte_qui:-nessuna}" |
+done < <({ cut -d'|' -f2 <<<"$righe"; echo "$basi"; } | grep . | sort -u | grep -vxF "${fatte_qui:-nessuna}" |
     xargs -r -d '\n' python3 "$REPO_DIR/scripts/versioni.py")
 
 while IFS='|' read -r nome immagine id stato salute; do
@@ -172,6 +175,13 @@ while IFS='|' read -r nome immagine id stato salute; do
             avviso "$nome: è uscita la versione $serie, il passaggio si fa a mano nel compose"
     fi
 done <<<"$righe"
+
+for b in $basi; do
+    if [[ "${impronta[$b]:-}" != sha256:* ]]; then ko "$b: non riesco a sapere se c'è una versione nuova"
+    elif docker image inspect -f '{{json .RepoDigests}}' "$b" 2>/dev/null | grep -qF "${impronta[$b]}"; then
+        ok "$b: base di $(xargs <<<"$fatte_qui"), l'ultima"
+    else ko "$b: base di $(xargs <<<"$fatte_qui"), è uscita una versione nuova"; fi
+done
 
 # Un container sparito non compare in nessun elenco: si parte da quelli previsti. E uno rimasto
 # com'era dopo un cambio di configurazione o di immagine lo scopre una simulazione, che non tocca niente

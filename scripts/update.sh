@@ -66,6 +66,22 @@ fi
 # aggiorna da solo. Di ognuno, i servizi previsti più i facoltativi già installati (Netdata).
 echo "[2/5] Aggiornamento container Docker..."
 for _ in {1..30}; do docker info >/dev/null 2>&1 && break; sleep 2; done   # se si è appena aggiornato, sta ripartendo
+# Si scarica solo quello che è cambiato: Docker Hub conta i download (100 all'ora per casa) e, a
+# limite finito, rifiuta anche di confrontare. Se rifiuta, Google tiene una copia pubblica delle
+# stesse immagini: la si chiede con l'impronta di Docker Hub, quindi o è identica o non entra.
+scarica() {
+    local immagine="$1" impronta="$2" copia
+    if [[ "$impronta" == sha256:* ]] &&
+        docker image inspect -f '{{json .RepoDigests}}' "$immagine" 2>/dev/null | grep -qF "$impronta"; then return 0; fi
+    echo "  $immagine: scarico la versione nuova"
+    docker pull -q "$immagine" </dev/null && return 0
+    # La copia c'è solo per Docker Hub: gli altri registri hanno il loro indirizzo davanti (es. ghcr.io/)
+    [[ "$impronta" == sha256:* && ! "$immagine" =~ ^[^/:]+\.[^/]+/ ]] || return 1
+    copia="${immagine%:*}"; [[ "$copia" == */* ]] || copia="library/$copia"
+    copia="mirror.gcr.io/$copia@$impronta"
+    echo "  $immagine: Docker Hub rifiuta, la prendo dalla copia di Google"
+    docker pull -q "$copia" </dev/null && docker tag "$copia" "$immagine" && docker image rm "$copia" >/dev/null
+}
 for f in "$(dirname "$REPO_DIR")"/*/{docker-compose,compose}.y*ml; do
     [[ -f "$f" ]] || continue
     # Un progetto mai avviato non si accende da solo. Conta il file da cui sono nati i container,
@@ -78,10 +94,13 @@ for f in "$(dirname "$REPO_DIR")"/*/{docker-compose,compose}.y*ml; do
         docker compose -f "$f" --profile '*' ps -a --services
     } | sort -u)
     compose() { docker compose -f "$f" --profile '*' "$@" "${servizi[@]}"; }
-    compose pull --ignore-buildable || ko "$progetto: qualche immagine non si è scaricata"
+    while read -r immagine impronta; do
+        scarica "$immagine" "$impronta" || ko "$immagine: non si è scaricata"
+    done < <(python3 "$REPO_DIR/scripts/versioni.py" --elenco "$f" "${servizi[@]}" |
+        xargs -r -d '\n' python3 "$REPO_DIR/scripts/versioni.py")
     # Le immagini costruite qui si rifanno da zero, o le librerie dentro resterebbero quelle
     # della volta prima. Se la costruzione o le prove falliscono resta accesa la versione vecchia.
-    compose build --pull --no-cache || ko "$progetto: costruzione non riuscita, resta la versione di prima"
+    compose build --no-cache || ko "$progetto: costruzione non riuscita, resta la versione di prima"
     compose up -d --remove-orphans || ko "$progetto: qualche container non è ripartito"
 done
 
