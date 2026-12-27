@@ -25,11 +25,23 @@ TIPI = ", ".join("application/vnd." + t for t in (
 PERMESSI = {"auth.docker.io", "ghcr.io"}
 
 
+class SoloPrevisti(urllib.request.HTTPRedirectHandler):
+    """Anche un rinvio vale solo verso quei siti, o basterebbe quello per aggirare la regola."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        u = urllib.parse.urlsplit(newurl)
+        if u.scheme == "https" and u.hostname in PERMESSI:
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+        return None                               # urllib lo tratta come un errore
+
+
+apri = urllib.request.build_opener(SoloPrevisti).open
+
+
 def testa(url, permesso):
     h = {"Accept": TIPI}
     if permesso:
         h["Authorization"] = "Bearer " + permesso
-    with urllib.request.urlopen(urllib.request.Request(url, method="HEAD", headers=h), timeout=15) as r:
+    with apri(urllib.request.Request(url, method="HEAD", headers=h), timeout=15) as r:
         return r.headers["Docker-Content-Digest"] or ""
 
 
@@ -40,13 +52,13 @@ def permesso_anonimo(sfida, registro):
     if u.scheme != "https" or u.hostname not in PERMESSI | {registro}:
         raise ValueError(s["realm"])
     q = urllib.parse.urlencode({k: s[k] for k in ("service", "scope") if k in s})
-    with urllib.request.urlopen(f"{s['realm']}?{q}", timeout=15) as r:
+    with apri(f"{s['realm']}?{q}", timeout=15) as r:
         d = json.load(r)
     return d.get("token") or d["access_token"]
 
 
 def dal_sito(resto, serie):
-    with urllib.request.urlopen(f"https://hub.docker.com/v2/repositories/{resto}/tags/{serie}", timeout=15) as r:
+    with apri(f"https://hub.docker.com/v2/repositories/{resto}/tags/{serie}", timeout=15) as r:
         return json.load(r).get("digest") or ""
 
 
