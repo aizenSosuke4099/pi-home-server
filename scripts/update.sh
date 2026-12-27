@@ -1,7 +1,8 @@
 #!/bin/bash
 # ============================================================
 #  Pi Home Server — aggiornamento completo
-#  Aggiorna: sistema operativo del Pi + engine Docker + container dello stack.
+#  Aggiorna: sistema operativo del Pi, bootloader, engine Docker e tutti i container,
+#  poi controlla ogni cosa con scripts/controlla.sh.
 #
 #  Uso manuale:                 sudo bash scripts/update.sh
 #  Uso schedulato (riavvia se
@@ -41,41 +42,48 @@ bash "$REPO_DIR/scripts/backup.sh"
 # ── 1. Sistema operativo + engine Docker ─────────────────────
 # Il repo apt di Docker è già configurato (install.sh), quindi full-upgrade
 # aggiorna sia i pacchetti del Pi OS sia docker-ce/containerd.
-fail=0
+problemi=""
+ko() { echo "  [FAIL] $1"; problemi+="- $1"$'\n'; }
 echo "[1/5] Aggiornamento sistema operativo e Docker engine..."
-apt-get update -qq || { echo "  [FAIL] Elenchi dei pacchetti non scaricati"; fail=1; }
+apt-get update -qq                 # se un archivio non risponde lo dice il controllo finale
 apt-get -y \
     -o DPkg::Lock::Timeout=300 \
     -o Dpkg::Options::="--force-confold" \
     -o Dpkg::Options::="--force-confdef" \
-    full-upgrade || { echo "  [FAIL] Pacchetti di sistema non aggiornati"; fail=1; }
+    full-upgrade || ko "Pacchetti di sistema non aggiornati"
 apt-get -y autoremove --purge
 apt-get clean
 
 # Bootloader: da solo il Pi installa unicamente le versioni critiche. Qui si
 # prepara l'ultima stabile, scritta al riavvio (uscita 1 = ce n'è una nuova).
-eeprom=0
 if command -v rpi-eeprom-update >/dev/null; then
     rpi-eeprom-update >/dev/null 2>&1
-    [[ $? -eq 1 ]] && rpi-eeprom-update -a && eeprom=1
+    [[ $? -eq 1 ]] && rpi-eeprom-update -a
 fi
 
-# ── 2. Container dello stack ─────────────────────────────────
+# ── 2. Container ─────────────────────────────────────────────
+# Ogni compose che ha container su questo Pi, non solo questo: un progetto nuovo si
+# aggiorna da solo. Di ognuno, i servizi previsti più i facoltativi già installati (Netdata).
 echo "[2/5] Aggiornamento container Docker..."
-cd "$REPO_DIR" || { echo "cartella repo non raggiungibile: $REPO_DIR"; exit 1; }
-# Se Netdata è attivo va incluso il profilo monitoring, altrimenti il pull lo salta
-COMPOSE_ARGS=()
-docker ps --format '{{.Names}}' | grep -qx netdata && COMPOSE_ARGS=(--profile monitoring)
-docker compose "${COMPOSE_ARGS[@]}" pull || { echo "  [FAIL] Qualche immagine non si è scaricata"; fail=1; }
-docker compose "${COMPOSE_ARGS[@]}" up -d --remove-orphans || { echo "  [FAIL] Qualche container non è ripartito"; fail=1; }
-# radar-concorsi vive in una cartella sua, accanto a questa: si ricostruisce sulla
-# versione più nuova di Python. Se le sue prove falliscono resta acceso com'è.
-SERVIZI=(pihole unbound npm)
-RADAR="$(dirname "$REPO_DIR")/radar-concorsi"
-if [[ -d "$RADAR" ]]; then
-    SERVIZI+=(radar-concorsi)
-    (cd "$RADAR" && docker compose build --pull && docker compose up -d) || { echo "  [FAIL] radar-concorsi non aggiornato"; fail=1; }
-fi
+for _ in {1..30}; do docker info >/dev/null 2>&1 && break; sleep 2; done   # se si è appena aggiornato, sta ripartendo
+mapfile -t COMPOSE < <({
+    echo "$REPO_DIR/docker-compose.yml"
+    docker ps -aq | xargs -r docker inspect -f '{{with .Config.Labels}}{{index . "com.docker.compose.project.config_files"}}{{end}}'
+} | grep . | sort -u)
+for f in "${COMPOSE[@]}"; do
+    progetto="$(basename "$(dirname "$f")")"
+    echo "  $progetto"
+    mapfile -t servizi < <({
+        docker compose -f "$f" config --services
+        docker compose -f "$f" --profile '*' ps -a --services
+    } | sort -u)
+    compose() { docker compose -f "$f" --profile '*' "$@" "${servizi[@]}"; }
+    compose pull --ignore-buildable || ko "$progetto: qualche immagine non si è scaricata"
+    # Le immagini costruite qui si rifanno da zero, o le librerie dentro resterebbero quelle
+    # della volta prima. Se la costruzione o le prove falliscono resta accesa la versione vecchia.
+    compose build --pull --no-cache || ko "$progetto: costruzione non riuscita, resta la versione di prima"
+    compose up -d --remove-orphans || ko "$progetto: qualche container non è ripartito"
+done
 
 # ── 3. Pulizia file obsoleti ─────────────────────────────────
 echo "[3/5] Pulizia file obsoleti..."
@@ -85,81 +93,37 @@ docker system prune -f
 # Log di systemd: tieni solo gli ultimi 30 giorni
 journalctl --vacuum-time=30d 2>/dev/null || true
 
-# ── 4. Health-check ──────────────────────────────────────────
-echo "[4/5] Verifica servizi..."
-sleep 10
-for c in "${SERVIZI[@]}"; do
-    state="$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null || echo missing)"
-    if [[ "$state" == "true" ]]; then
-        echo "  [OK]   container $c attivo"
-    else
-        echo "  [FAIL] container $c NON attivo (stato: $state)"
-        fail=1
-    fi
-done
-# Test di risoluzione DNS attraverso Unbound (il resolver privato)
-if docker exec unbound drill -p 5335 @127.0.0.1 cloudflare.com 2>/dev/null | grep -q "rcode: NOERROR"; then
-    echo "  [OK]   Unbound risolve i DNS"
-else
-    echo "  [FAIL] Unbound NON risolve i DNS"
-    fail=1
-fi
+# ── 4. Controllo di tutto ────────────────────────────────────
 # Liste di Pi-hole: le riscarica lui, la domenica tra le 3 e le 5. Se non è
 # successo (Pi spento, container ricreato in quel momento) lo si fa adesso.
-gravity() { docker exec pihole pihole-FTL sqlite3 /etc/pihole/gravity.db "$1" 2>/dev/null; }
-updated="$(gravity "SELECT value FROM info WHERE property = 'updated'")"
+echo "[4/5] Controllo di tutto..."
+updated="$(docker exec pihole pihole-FTL sqlite3 /etc/pihole/gravity.db "SELECT value FROM info WHERE property = 'updated'" 2>/dev/null)"
 # Il valore arriva dal container: solo cifre, o bash eseguirebbe ciò che contiene
 [[ "$updated" =~ ^[0-9]{1,12}$ ]] || updated=0
 if (( $(date +%s) - 10#$updated > 2 * 86400 )); then
     echo "  Liste di Pi-hole non aggiornate stanotte: le riscarico..."
-    docker exec pihole pihole -g >/dev/null || { echo "  [FAIL] Liste di Pi-hole non aggiornate"; fail=1; }
+    docker exec pihole pihole -g >/dev/null || ko "Liste di Pi-hole non aggiornate"
 fi
-if [[ $fail -ne 0 ]]; then
-    echo "  >>> ATTENZIONE: qualcosa non è andato! Controlla: docker compose logs"
-    bash "$REPO_DIR/scripts/notify.sh" "⚠️ Pi Home: update con problemi" \
-        "Aggiornamento del $(date '+%d/%m %H:%M'): qualcosa non è andato. Controlla: journalctl -u pi-home-update | grep FAIL" high
-fi
-
-# Un'immagine abbandonata non dà errori: resta vecchia in silenzio (a Unbound è
-# successo per quasi due anni). Se non esce niente di nuovo da 4 mesi, avvisa.
-stale="$(docker ps -q | xargs -r docker inspect -f '{{.Name}} {{.Config.Image}}' | while read -r name image; do
-    created="$(docker image inspect -f '{{.Created}}' "$image" 2>/dev/null)"
-    days=$(( ($(date +%s) - $(date -d "$created" +%s)) / 86400 ))
-    [[ $days -gt 120 ]] && echo "${name#/}: ferma da $days giorni"
-done)"
-if [[ -n "$stale" ]]; then
-    echo "  [WARN] Immagini senza aggiornamenti: $stale"
-    bash "$REPO_DIR/scripts/notify.sh" "Pi Home: immagini ferme" \
-        "Da oltre 4 mesi non esce una versione nuova. Conviene cercare un'alternativa. $stale" default
+PROBLEMI="$problemi" bash "$REPO_DIR/scripts/controlla.sh" --avvisa
+esito=$?
+if [[ ! $esito =~ ^(0|10|20|30)$ ]]; then
+    echo "  [FAIL] Il controllo si è interrotto a metà (uscita $esito)"
+    bash "$REPO_DIR/scripts/notify.sh" "⚠️ Pi Home: controllo interrotto" \
+        "L'aggiornamento è finito ma il controllo si è fermato a metà. Dettagli in $LOG" high
 fi
 
-# Stessa cosa per una lista di blocco sparita: Pi-hole usa l'ultima copia senza
-# dirlo (12 liste su 30 sono rimaste ferme così per mesi). Avvisa dopo 2 settimane.
-dead="$(gravity "SELECT address FROM adlist WHERE enabled = 1 AND status IN (3, 4)
-    AND coalesce(date_updated, 0) < unixepoch('now', '-14 days')" |
-    sed -E 's#://[^/@]*@#://#; s/[?#].*//')"   # via eventuali chiavi: l'avviso esce da casa
-if [[ -n "$dead" ]]; then
-    echo "  [WARN] Liste di Pi-hole irraggiungibili: $dead"
-    bash "$REPO_DIR/scripts/notify.sh" "Pi Home: liste da sostituire" \
-        "Pi-hole non riesce più a scaricare queste liste e usa l'ultima copia: $dead" default
-fi
-
-# ── 5. Riavvio se richiesto da kernel/firmware ───────────────
-# Su Raspberry Pi OS nessuno crea reboot-required quando cambia il kernel:
-# confronto quello in uso con il più recente installato dello stesso tipo.
+# ── 5. Riavvio, se il controllo dice che serve ───────────────
 echo "[5/5] Controllo riavvio..."
-running="$(uname -r)"
-newest="$(find /lib/modules -maxdepth 1 -name "*+${running#*+}" -printf '%f\n' | sort -V | tail -1)"
-if [[ $eeprom -eq 1 || -f /var/run/reboot-required || ( -n "$newest" && "$newest" != "$running" ) ]]; then
+if [[ $esito -eq 20 || $esito -eq 30 ]]; then
     if [[ $REBOOT_IF_REQUIRED -eq 1 ]]; then
-        echo "  Aggiornamento kernel/firmware: riavvio ora (lo stack riparte da solo)."
+        echo "  Riavvio ora (lo stack riparte da solo)."
         echo "[FINE] $(date '+%H:%M:%S') — reboot in corso"
         bash "$REPO_DIR/scripts/notify.sh" "Pi Home: riavvio post-update" \
-            "Aggiornato kernel/firmware, riavvio in corso. Lo stack riparte da solo." default
+            "Aggiornamento finito, riavvio in corso. Lo stack riparte da solo." default
         /sbin/reboot
         exit 0
     else
-        echo "  >>> Riavvio NECESSARIO (kernel/firmware aggiornato)."
+        echo "  >>> Riavvio NECESSARIO (il motivo è scritto qui sopra)."
         echo "      Riavvia quando vuoi:  sudo reboot"
     fi
 else
@@ -167,4 +131,4 @@ else
 fi
 
 echo "[FINE] Aggiornamento completato: $(date '+%Y-%m-%d %H:%M:%S')"
-[[ $fail -eq 0 ]] && exit 0 || exit 1
+[[ $esito -eq 0 || $esito -eq 20 ]]          # uscita 0 solo se è tutto a posto

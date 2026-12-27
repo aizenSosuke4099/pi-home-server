@@ -129,7 +129,7 @@ Si aprono in casa o con la VPN accesa. Se un nome non risponde c'è sempre l'ind
 
 | Servizio | Cosa fa |
 |---|---|
-| **Auto-update** | Ogni domenica alle 6:15 aggiorna sistema operativo, bootloader, engine Docker e container, e riavvia il Pi se serve (vedi [Aggiornamento](#aggiornamento)) |
+| **Auto-update** | Ogni domenica alle 6:15 aggiorna sistema operativo, bootloader, engine Docker e container, controlla ogni cosa e riavvia il Pi se serve (vedi [Aggiornamento](#aggiornamento)) |
 | **Pi-hole Gravity** | Riscarica le liste di blocco ogni domenica tra le 3 e le 5; se salta, ci pensa l'auto-update |
 | **Socket proxy** | Fa leggere a Homepage e Netdata lo stato dei container senza dare loro il controllo di Docker |
 
@@ -320,15 +320,30 @@ Le regex di telemetria che le liste non coprono sono in `pihole/regex-blocklist.
 
 ## Aggiornamento
 
-Lo script `scripts/update.sh` aggiorna **tutto** in un colpo: pacchetti del sistema operativo, bootloader, engine Docker (`docker-ce`) e immagini dei container; se le liste di Pi-hole sono rimaste indietro riscarica anche quelle. Se accanto a questa cartella c'è `radar-concorsi`, che ha un compose suo, ricostruisce anche quello. Fa un health-check finale, avvisa via ntfy se qualcosa non si è aggiornato e scrive il log in `/var/log/pi-home-update.log`. Prima di iniziare salva le configurazioni con `backup.sh` (cartella `backups/`, ultime 7 copie). Se di un'immagine non esce una versione nuova da più di 4 mesi arriva un avviso ntfy: probabilmente è abbandonata o ferma a una serie vecchia.
-
-### Aggiornamento manuale
+Due comandi, da lanciare dentro la cartella del progetto:
 
 ```bash
-sudo bash scripts/update.sh
+sudo bash scripts/controlla.sh     # guarda tutto e non cambia niente (meno di un minuto)
 ```
 
-Se un aggiornamento di kernel, firmware o bootloader richiede un riavvio, te lo segnala (manualmente non riavvia da solo): `sudo reboot` quando vuoi.
+```bash
+sudo bash scripts/update.sh        # aggiorna tutto, poi fa lo stesso controllo
+```
+
+**`update.sh`** salva prima le configurazioni con `backup.sh` (cartella `backups/`, ultime 7 copie), poi aggiorna pacchetti di sistema, kernel, bootloader, Docker e i container di **ogni** compose che gira sul Pi, non solo di questo: un progetto nuovo si aggiorna da solo. Le immagini costruite in casa vengono rifatte da zero, librerie comprese. Il log è in `/var/log/pi-home-update.log`. Se serve un riavvio lo segnala e dice perché; a mano non riavvia mai da solo.
+
+**`controlla.sh`** non ha elenchi da tenere aggiornati, scopre da solo quello che c'è:
+
+| Cosa | Cosa controlla |
+|---|---|
+| Sistema | pacchetti indietro, bloccati o senza più archivio, archivi che non rispondono, versione di Debian, kernel, bootloader, programmi che usano ancora librerie vecchie |
+| Programmi messi a mano | quelli che nessun pacchetto possiede, e che quindi nessuno aggiorna |
+| Container | accesi, in salute, uguali all'ultima versione pubblicata, previsti ma spariti, avviati a mano, fermi da più di 4 mesi, serie nuove (es. da `2` a `3`) |
+| Siti | ogni sito di Nginx Proxy Manager si apre e il certificato si è rinnovato |
+| DNS e pubblicità | Unbound risponde, il blocco di Pi-hole è acceso, le liste sono fresche e si scaricano ancora |
+| Salute | servizi in errore, disco, scheda SD, alimentazione, aggiornamento automatico acceso, copie recenti, configurazione uguale a GitHub |
+
+`[FAIL]` è da sistemare, `[WARN]` è una scelta da fare con calma. Quello che non riesce a controllare conta come problema, mai come a posto. Dopo ogni aggiornamento i problemi arrivano anche via ntfy.
 
 ### Aggiornamento automatico settimanale
 
@@ -521,8 +536,9 @@ pi-home-server/
     ├── setup-log-rotation.sh<- limita i log dei container (10MB x3 ciascuno)
     ├── setup-log2ram.sh     <- riduce l'usura della SD (log in RAM)
     ├── backup.sh            <- backup dei dati persistenti (tar.gz, con rotazione)
-    ├── notify.sh            <- notifiche via ntfy (usato da update/backup)
-    └── update.sh            <- aggiorna OS + Docker engine + container (con log)
+    ├── notify.sh            <- notifiche via ntfy (usato da update, controllo e backup)
+    ├── controlla.sh         <- controlla tutto senza cambiare niente
+    └── update.sh            <- aggiorna OS + Docker engine + container, poi controlla tutto
 ```
 
 ---
