@@ -37,7 +37,7 @@ giorni()  { local s; s="$(date -d "${1:-1970-01-01}" +%s 2>/dev/null || echo 0)"
 
 # ── Sistema ──────────────────────────────────────────────────
 echo "Sistema"
-apt-get update -qq -o APT::Update::Error-Mode=any >/dev/null 2>&1 ||
+apt-get update -qq -o APT::Update::Error-Mode=any -o Acquire::Retries=3 >/dev/null 2>&1 ||
     ko "Un archivio di pacchetti non risponde (quale lo dice: sudo apt update)"
 if simulazione="$(apt-get -s full-upgrade 2>/dev/null)"; then
     indietro="$(awk '/^Inst /{print $2}' <<<"$simulazione")"

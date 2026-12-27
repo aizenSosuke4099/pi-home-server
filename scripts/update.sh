@@ -44,10 +44,20 @@ bash "$REPO_DIR/scripts/backup.sh"
 # aggiorna sia i pacchetti del Pi OS sia docker-ce/containerd.
 problemi=""
 ko() { echo "  [FAIL] $1"; problemi+="- $1"$'\n'; }
+# Internet o un sito che inciampano per un momento non sono un guasto: tre tentativi
+riprova() {
+    local n
+    for n in 1 2 3; do
+        "$@" && return 0
+        [[ $n -lt 3 ]] && { echo "  Non è riuscito, riprovo fra 30 secondi ($n di 3)..."; sleep "${ATTESA:-30}"; }
+    done
+    return 1
+}
 echo "[1/5] Aggiornamento sistema operativo e Docker engine..."
-apt-get update -qq                 # se un archivio non risponde lo dice il controllo finale
-apt-get -y \
+apt-get update -qq -o Acquire::Retries=3      # se un archivio non risponde lo dice il controllo finale
+riprova apt-get -y \
     -o DPkg::Lock::Timeout=300 \
+    -o Acquire::Retries=3 \
     -o Dpkg::Options::="--force-confold" \
     -o Dpkg::Options::="--force-confdef" \
     full-upgrade || ko "Pacchetti di sistema non aggiornati"
@@ -95,13 +105,13 @@ for f in "$(dirname "$REPO_DIR")"/*/{docker-compose,compose}.y*ml; do
     } | sort -u)
     compose() { docker compose -f "$f" --profile '*' "$@" "${servizi[@]}"; }
     while read -r immagine impronta; do
-        scarica "$immagine" "$impronta" || ko "$immagine: non si è scaricata"
+        riprova scarica "$immagine" "$impronta" || ko "$immagine: non si è scaricata"
     done < <(python3 "$REPO_DIR/scripts/versioni.py" --elenco "$f" "${servizi[@]}" |
         xargs -r -d '\n' python3 "$REPO_DIR/scripts/versioni.py")
     # Le immagini costruite qui si rifanno da zero, o le librerie dentro resterebbero quelle
     # della volta prima. Se la costruzione o le prove falliscono resta accesa la versione vecchia.
-    compose build --no-cache || ko "$progetto: costruzione non riuscita, resta la versione di prima"
-    compose up -d --remove-orphans || ko "$progetto: qualche container non è ripartito"
+    riprova compose build --no-cache || ko "$progetto: costruzione non riuscita, resta la versione di prima"
+    riprova compose up -d --remove-orphans || ko "$progetto: qualche container non è ripartito"
 done
 
 # ── 3. Pulizia file obsoleti ─────────────────────────────────
@@ -121,7 +131,7 @@ updated="$(docker exec pihole pihole-FTL sqlite3 /etc/pihole/gravity.db "SELECT 
 [[ "$updated" =~ ^[0-9]{1,12}$ ]] || updated=0
 if (( $(date +%s) - 10#$updated > 2 * 86400 )); then
     echo "  Liste di Pi-hole non aggiornate stanotte: le riscarico..."
-    docker exec pihole pihole -g >/dev/null || ko "Liste di Pi-hole non aggiornate"
+    riprova docker exec pihole pihole -g >/dev/null || ko "Liste di Pi-hole non aggiornate"
 fi
 PROBLEMI="$problemi" bash "$REPO_DIR/scripts/controlla.sh" --avvisa
 esito=$?
