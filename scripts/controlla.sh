@@ -128,20 +128,13 @@ for n, s in c["services"].items():
 done)"
 noti="$(cut -d'|' -f1 <<<"$attesi")"
 fatte_qui="$(awk -F'|' '$3 == "casa" {print $2}' <<<"$attesi")"          # non stanno in nessun registro
-pubblicata() { # impronta dell'immagine nel registro, adesso; il registro a volte inciampa: tre tentativi
-    for _ in 1 2 3; do
-        docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}' 2>/dev/null && return
-        sleep 2
-    done
-}
-export -f pubblicata
 righe="$(docker ps -aq | xargs -r docker inspect -f '{{.Name}}|{{.Config.Image}}|{{.Image}}|{{.State.Status}}|{{if .State.Health}}{{.State.Health.Status}}{{end}}' | sort)"
 [[ -n "$righe" && "$(wc -l <<<"$righe")" -eq "$(docker ps -aq | wc -l)" ]] || ko "Qualche container non si riesce a leggere"
 declare -A impronta=()
 while read -r immagine digest; do
     [[ -n "$immagine" ]] && impronta[$immagine]="$digest"
 done < <(cut -d'|' -f2 <<<"$righe" | sort -u | grep -vxF "${fatte_qui:-nessuna}" |
-    xargs -r -d '\n' -n 1 -P 6 bash -c 'echo "$1 $(pubblicata "$1")"' _)
+    xargs -r -d '\n' python3 "$REPO_DIR/scripts/versioni.py")
 
 while IFS='|' read -r nome immagine id stato salute; do
     [[ -n "$nome" ]] || continue
@@ -161,6 +154,8 @@ while IFS='|' read -r nome immagine id stato salute; do
     elif grep -qxF "$immagine" <<<"$fatte_qui"; then          # la rifà update.sh ogni settimana
         if (( eta > 8 )); then ko "$nome: costruito $eta giorni fa, doveva essere rifatto"
         else ok "$nome: costruito $eta giorni fa"; fi
+    elif [[ "${impronta[$immagine]:-}" == sparita ]]; then
+        ko "$nome: la sua immagine non esiste più ($immagine)"
     elif [[ -z "${impronta[$immagine]:-}" ]]; then
         ko "$nome: non riesco a sapere se c'è una versione nuova ($immagine)"
     elif [[ "${scaricata:-}" != *"${impronta[$immagine]}"* ]]; then
@@ -173,7 +168,7 @@ while IFS='|' read -r nome immagine id stato salute; do
     # Se il compose segue una serie (es. «2-slim»), la serie dopo non arriva da sola
     if [[ "${immagine##*:}" =~ ^([0-9]+)(-.*)?$ ]]; then
         serie=$((BASH_REMATCH[1] + 1))
-        docker buildx imagetools inspect "${immagine%:*}:$serie${BASH_REMATCH[2]:-}" >/dev/null 2>&1 &&
+        [[ "$(python3 "$REPO_DIR/scripts/versioni.py" "${immagine%:*}:$serie${BASH_REMATCH[2]:-}")" == *sha256:* ]] &&
             avviso "$nome: è uscita la versione $serie, il passaggio si fa a mano nel compose"
     fi
 done <<<"$righe"
@@ -185,6 +180,10 @@ for f in "${COMPOSE[@]}"; do
     [[ -n "$tutti" ]] || ko "Non si legge $f"
     previsti="$(docker compose -f "$f" config --services 2>/dev/null)"
     presenti="$(docker compose -f "$f" --profile '*' ps -a --services 2>/dev/null)"
+    if [[ -z "$presenti" && "$f" != "$REPO_DIR"/* ]]; then
+        avviso "$(basename "$(dirname "$f")"): c'è la configurazione ma nessun container"
+        continue
+    fi
     for s in $tutti; do
         grep -qx "$s" <<<"$presenti" && continue
         if grep -qx "$s" <<<"$previsti"; then ko "$s: il container non c'è"

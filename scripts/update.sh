@@ -68,8 +68,9 @@ echo "[2/5] Aggiornamento container Docker..."
 for _ in {1..30}; do docker info >/dev/null 2>&1 && break; sleep 2; done   # se si è appena aggiornato, sta ripartendo
 for f in "$(dirname "$REPO_DIR")"/*/{docker-compose,compose}.y*ml; do
     [[ -f "$f" ]] || continue
-    # Un progetto mai avviato non si accende da solo
-    [[ "$f" == "$REPO_DIR"/* || -n "$(docker compose -f "$f" --profile '*' ps -aq 2>/dev/null)" ]] || continue
+    # Un progetto mai avviato non si accende da solo. Conta il file da cui sono nati i container,
+    # non il nome del progetto: quello un compose scaricato in giro potrebbe copiarlo
+    [[ "$f" == "$REPO_DIR"/* || -n "$(docker ps -aq --filter "label=com.docker.compose.project.config_files=$f")" ]] || continue
     progetto="$(basename "$(dirname "$f")")"
     echo "  $progetto"
     mapfile -t servizi < <({

@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Chiede ai registri qual è l'ultima versione di un'immagine, senza scaricarla.
+
+Uso:  python3 scripts/versioni.py pihole/pihole:latest ghcr.io/gethomepage/homepage:latest
+Per ognuna stampa il nome e l'impronta pubblicata adesso, oppure «sparita» (nel registro
+non c'è) o niente (non risponde).
+Si può rifare quante volte si vuole: Docker Hub conta i download (100 all'ora per casa), non
+le richieste HEAD usate qui. Se il limite è già finito per altri motivi si chiede al suo sito.
+"""
+import json
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+
+TIPI = ", ".join("application/vnd." + t for t in (
+    "oci.image.index.v1+json", "docker.distribution.manifest.list.v2+json",
+    "oci.image.manifest.v1+json", "docker.distribution.manifest.v2+json"))
+
+
+def testa(url, permesso):
+    h = {"Accept": TIPI}
+    if permesso:
+        h["Authorization"] = "Bearer " + permesso
+    with urllib.request.urlopen(urllib.request.Request(url, method="HEAD", headers=h), timeout=15) as r:
+        return r.headers["Docker-Content-Digest"] or ""
+
+
+def permesso_anonimo(sfida):
+    """Il registro risponde «prima fatti dare un permesso, là»: è anonimo, non serve un account."""
+    s = dict(re.findall(r'(\w+)="([^"]*)"', sfida or ""))
+    q = urllib.parse.urlencode({k: s[k] for k in ("service", "scope") if k in s})
+    with urllib.request.urlopen(f"{s['realm']}?{q}", timeout=15) as r:
+        d = json.load(r)
+    return d.get("token") or d["access_token"]
+
+
+def dal_sito(resto, serie):
+    with urllib.request.urlopen(f"https://hub.docker.com/v2/repositories/{resto}/tags/{serie}", timeout=15) as r:
+        return json.load(r).get("digest") or ""
+
+
+def impronta(immagine):
+    nome, _, serie = immagine.rpartition(":")
+    registro, _, resto = nome.partition("/")
+    if "." not in registro:                       # senza indirizzo davanti è Docker Hub
+        registro, resto = "registry-1.docker.io", nome if "/" in nome else "library/" + nome
+    url, permesso = f"https://{registro}/v2/{resto}/manifests/{serie}", ""
+    for _ in range(4):                            # ogni tanto un registro inciampa
+        try:
+            return testa(url, permesso)
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return "sparita"
+            try:
+                if e.code == 429 and registro.endswith("docker.io"):
+                    return dal_sito(resto, serie)
+                if e.code == 401 and not permesso:
+                    permesso = permesso_anonimo(e.headers["WWW-Authenticate"])
+                    continue
+            except urllib.error.HTTPError as e2:
+                if e2.code == 404:
+                    return "sparita"
+            except Exception:
+                pass
+        except Exception:
+            pass
+        time.sleep(2)
+    return ""
+
+
+if __name__ == "__main__":
+    immagini = sys.argv[1:]
+    with ThreadPoolExecutor(6) as p:
+        for i, d in zip(immagini, p.map(impronta, immagini)):
+            print(i, d)

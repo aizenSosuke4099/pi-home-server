@@ -538,6 +538,7 @@ pi-home-server/
     ├── backup.sh            <- backup dei dati persistenti (tar.gz, con rotazione)
     ├── notify.sh            <- notifiche via ntfy (usato da update, controllo e backup)
     ├── controlla.sh         <- controlla tutto senza cambiare niente
+    ├── versioni.py          <- chiede ai registri l'ultima versione di un'immagine
     └── update.sh            <- aggiorna OS + Docker engine + container, poi controlla tutto
 ```
 
