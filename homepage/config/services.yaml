@@ -61,8 +61,25 @@
               label: tr_t
               scale: 1000
               format: relativeDate
-              limit: 3
+              limit: 4
               target: https://netdata.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org/spaces/pi-home-server/rooms/pi-home-server-local/alerts
+          - type: customapi
+            url: http://netdata:19999/api/v1/data?chart=docker_local.healthy_containers&after=-60&points=1&format=json
+            refreshInterval: 60000
+            display: list
+            mappings:
+              - field: data.0.1
+                label: Container in salute
+                format: number
+          - type: customapi
+            url: http://netdata:19999/api/v1/data?context=filecheck.file_modification_time_ago&after=-300&points=1&format=json
+            refreshInterval: 300000
+            display: list
+            mappings:
+              - field: data.0.1
+                label: Ultimo aggiornamento automatico
+                format: duration
+                suffix: fa
 
     - Concorsi:
         href: https://concorsi.{{HOMEPAGE_VAR_DUCKDNS}}.duckdns.org

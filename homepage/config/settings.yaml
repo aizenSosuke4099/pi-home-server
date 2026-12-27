@@ -22,5 +22,6 @@ layout:
     style: row
     columns: 3
   Altri collegamenti:
+    header: false
     style: row
     columns: 5
