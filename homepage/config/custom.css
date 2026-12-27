@@ -67,6 +67,7 @@ a.service-title-text:focus-visible::after { outline: 3px solid var(--timbro); ou
 .service[data-name="Uptime Kuma"] .service-block:nth-child(3) .service-block-label::after { content: "Ultime 24 ore"; }
 
 /* Elenchi */
+.service-container:has(> .w-full) + .service-container:has(> .w-full) { margin-top: 0; }
 .service-container > .w-full > * { margin: 0; padding: .3125rem 0; gap: 1rem; border-top: 1px solid var(--riga); border-radius: 0; background: none; font-size: .875rem; }
 .service-container > .w-full > a { position: relative; z-index: 21; }
 .service-container > .w-full > a:hover > :first-child { text-decoration: underline; text-underline-offset: .2em; }
