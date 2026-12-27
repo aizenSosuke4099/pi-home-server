@@ -20,6 +20,10 @@ TIPI = ", ".join("application/vnd." + t for t in (
     "oci.image.index.v1+json", "docker.distribution.manifest.list.v2+json",
     "oci.image.manifest.v1+json", "docker.distribution.manifest.v2+json"))
 
+# Chi può dare il permesso, oltre al registro stesso. Se un domani ne serve un altro il controllo
+# dirà «non riesco a sapere se c'è una versione nuova», e si aggiunge qui
+PERMESSI = {"auth.docker.io", "ghcr.io"}
+
 
 def testa(url, permesso):
     h = {"Accept": TIPI}
@@ -29,10 +33,11 @@ def testa(url, permesso):
         return r.headers["Docker-Content-Digest"] or ""
 
 
-def permesso_anonimo(sfida):
+def permesso_anonimo(sfida, registro):
     """Il registro risponde «prima fatti dare un permesso, là»: è anonimo, non serve un account."""
     s = dict(re.findall(r'(\w+)="([^"]*)"', sfida or ""))
-    if not s["realm"].startswith("https://"):      # mai un file o un indirizzo interno, qualunque cosa risponda
+    u = urllib.parse.urlsplit(s["realm"])          # l'indirizzo lo sceglie chi risponde: non va preso per buono
+    if u.scheme != "https" or u.hostname not in PERMESSI | {registro}:
         raise ValueError(s["realm"])
     q = urllib.parse.urlencode({k: s[k] for k in ("service", "scope") if k in s})
     with urllib.request.urlopen(f"{s['realm']}?{q}", timeout=15) as r:
@@ -61,7 +66,7 @@ def impronta(immagine):
                 if e.code == 429 and registro.endswith("docker.io"):
                     return dal_sito(resto, serie)
                 if e.code == 401 and not permesso:
-                    permesso = permesso_anonimo(e.headers["WWW-Authenticate"])
+                    permesso = permesso_anonimo(e.headers["WWW-Authenticate"], registro)
                     continue
             except urllib.error.HTTPError as e2:
                 if e2.code == 404:
